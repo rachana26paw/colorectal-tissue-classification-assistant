@@ -1,0 +1,4 @@
+tensorflow>=2.15,<2.16
+huggingface_hub>=0.27
+numpy>=1.26
+Pillow>=10

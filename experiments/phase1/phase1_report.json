@@ -1,0 +1,71 @@
+{
+  "nct_file_count": 100000,
+  "nct_class_counts": {
+    "ADI": 10407,
+    "BACK": 10566,
+    "DEB": 11512,
+    "LYM": 11557,
+    "MUC": 8896,
+    "MUS": 13536,
+    "NORM": 8763,
+    "STR": 10446,
+    "TUM": 14317
+  },
+  "nct_quality": {
+    "all_files_checked": 100000,
+    "color_sample_size": 900,
+    "corrupt": [],
+    "wrong_size": [],
+    "size_counts": {
+      "224x224": 100000
+    },
+    "duplicates": [],
+    "rgb_mean": [
+      188.6229940830499,
+      135.68729618409864,
+      179.84322234623016
+    ],
+    "rgb_spread": [
+      42.42125926087088,
+      55.712040054541795,
+      40.41759251242299
+    ]
+  },
+  "split": {
+    "seed": 42,
+    "train_count": 80002,
+    "val_count": 19998,
+    "train_class_counts": {
+      "0": 8326,
+      "1": 8453,
+      "2": 9210,
+      "3": 9246,
+      "4": 7117,
+      "5": 10829,
+      "6": 7010,
+      "7": 8357,
+      "8": 11454
+    },
+    "val_class_counts": {
+      "0": 2081,
+      "1": 2113,
+      "2": 2302,
+      "3": 2311,
+      "4": 1779,
+      "5": 2707,
+      "6": 1753,
+      "7": 2089,
+      "8": 2863
+    }
+  },
+  "test": {
+    "dataset": "CRC-VAL-HE-7K",
+    "found": true,
+    "count": 7180,
+    "official_url": "https://zenodo.org/records/1214456/files/CRC-VAL-HE-7K.zip",
+    "test_csv": "splits/test.csv",
+    "reason": "Locked test list created"
+  },
+  "license": "CC BY 4.0",
+  "known_limit": "NCT-CRC-HE-100K has no patient IDs; train and validation may contain patches from the same slides."
+}

@@ -1,0 +1,21 @@
+{
+  "phase": 1,
+  "status": "partial_complete",
+  "nct_crc_100k": {
+    "location": "dataset",
+    "verified_by_directory_listing": true,
+    "pipeline_verified": true
+  },
+  "crc_val_7k": {
+    "found": false,
+    "official_download": "https://zenodo.org/records/1214456/files/CRC-VAL-HE-7K.zip",
+    "test_csv_created": false
+  },
+  "execution": {
+    "ran_pipeline": true,
+    "ran_tests": true,
+    "pipeline_exit_code": 2,
+    "pipeline_exit_reason": "CRC-VAL-HE-7K is missing",
+    "tests_passed": 3
+  }
+}

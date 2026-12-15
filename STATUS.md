@@ -22,6 +22,18 @@ Phase 1 results are not locally reproduced or independently inspected in this wo
 - [ ] Run the local CPU pytest suite and linear-probe/calibration commands after downloading the embeddings.
 - [ ] Review the generated validation metrics and anomaly report.
 
+## Phase 3 — code prepared
+
+- [x] Custom CNN module and Colab debug/full notebook prepared.
+- [x] Mixed-precision training, resume, early stopping, checkpoints, and registry export code prepared.
+- [ ] No training run or validation result has been generated locally.
+
+## Phase 4 — code prepared
+
+- [x] ConvNeXt-Tiny, Grad-CAM, registered-model test evaluation, calibration, robustness, and Colab notebook prepared.
+- [ ] Test-set evaluation not run; it requires `--confirm-final`.
+- [ ] No Phase 4 metrics or results have been invented or saved.
+
 ## Test-set isolation
 
 Only the Phase 2 embedding notebook may read `splits/test.csv` from the canonical

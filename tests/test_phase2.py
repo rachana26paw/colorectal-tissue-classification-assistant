@@ -57,7 +57,7 @@ def test_subsets_are_fixed_stratified_and_have_requested_sizes(tmp_path: Path):
     assert second == first
     assert (tmp_path / "out" / "val_epoch.csv").read_bytes() == first_contents
     robust_rows = list(csv.DictReader((tmp_path / "out" / "val_robust.csv").open(encoding="utf-8")))
-    assert {row["label"] for row in robust_rows} == set(str(index) for index in range(9))
+    assert {row["label"] for row in robust_rows} == set(CLASS_NAMES)
 
 
 def test_stratified_sample_rejects_too_small_samples():

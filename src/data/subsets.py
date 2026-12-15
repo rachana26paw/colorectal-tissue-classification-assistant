@@ -88,6 +88,7 @@ def create_subsets(
     output_dir: str | Path,
     seed: int = SEED,
 ) -> dict[str, int]:
+    """Create stratified subsets while preserving source rows and label values."""
     output_dir = Path(output_dir)
     train_fields, train_rows = read_rows(Path(train_csv))
     val_fields, val_rows = read_rows(Path(val_csv))

@@ -1,4 +1,7 @@
-tensorflow>=2.15,<2.16
-huggingface_hub>=0.27
-numpy>=1.26
+# Separate TensorFlow/Keras 2 compatibility environment for the Path Foundation SavedModel.
+# The official model card does not prescribe a TensorFlow/Keras version.
+tensorflow==2.16.2
+tf-keras==2.16.0
+numpy>=1.26,<2
 Pillow>=10
+huggingface_hub>=0.27.1,<1.0

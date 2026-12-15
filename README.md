@@ -4,24 +4,30 @@ ColoVision is a research prototype for classifying colorectal histology image pa
 
 ## Folder map
 
-- `data/` — raw datasets; not tracked by Git.
-- `splits/` — fixed train, validation, and test CSV files.
-- `src/` — data, model, anomaly, and supporting modules.
-- `scripts/` — command-line workflows.
-- `notebooks/` — exploration and hosted-runtime instructions.
-- `experiments/` — saved reports, metrics, and figures.
-- `tests/` — automated tests.
+- `data/` and `dataset/` — local raw datasets; ignored by Git. The canonical
+  preprocessed dataset and splits are stored in Google Drive.
+- `src/` — active data, model, anomaly, evaluation, and registry modules.
+- `notebooks/` — active hosted-runtime workflows, including Phase 2 embeddings.
+- `tests/` — automated CPU tests.
+- `legacy/` — superseded split files, generators, scripts, and notebooks; do not
+  use them for current runs.
+- `embeddings/`, `experiments/`, and `checkpoints/` — generated outputs; ignored
+  by Git.
 - [`STATUS.md`](STATUS.md) — task progress, blockers, and next action.
 
 ## Setup
 
-Use Python 3.10+ and install the core dependencies:
+Use separate environments for PyTorch analysis and TensorFlow embeddings. Do not
+install both requirement sets into the same environment:
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
+python -m pip install -r requirements_torch.txt
 ```
+
+For Path Foundation embedding work, use a separate environment with
+`requirements_embed.txt` (the Colab notebook handles its hosted environment).
 
 Obtain the datasets from the sources described in `PROJECT.md`. Do not commit raw data, embeddings, weights, or credentials.
 

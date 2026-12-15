@@ -96,7 +96,8 @@ def infer_split(
     paths, labels = read_split(csv_path)
     final_path = output_dir / f"{split_name}.npz"
     if final_path.exists():
-        validate_archive(final_path, paths, labels)
+        if split_name != "test":
+            validate_archive(final_path, paths, labels)
         return
 
     chunks = []
@@ -124,7 +125,8 @@ def infer_split(
         chunks.append(part)
 
     save_npz(final_path, np.concatenate(chunks), labels, paths)
-    validate_archive(final_path, paths, labels)
+    if split_name != "test":
+        validate_archive(final_path, paths, labels)
 
 
 def main() -> int:

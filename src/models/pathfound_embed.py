@@ -70,20 +70,17 @@ def validate_archive(
 def load_model(token: str | None = None) -> tuple[Any, Any, Any]:
     token = token or os.environ.get("HF_TOKEN")
     if not token:
-        raise RuntimeError("Set the Colab secret HF_TOKEN after accepting the Hugging Face model terms.")
+        raise RuntimeError("Set the HF_TOKEN secret after accepting the Hugging Face model terms.")
     try:
         import tensorflow as tf
-        from huggingface_hub import from_pretrained_keras, login
+        from huggingface_hub import snapshot_download, login
     except ImportError as exc:
-        raise RuntimeError("Install requirements_embed.txt in the separate TensorFlow environment.") from exc
+        raise RuntimeError("Install tensorflow and huggingface-hub in the separate environment.") from exc
 
     login(token=token, add_to_git_credential=False)
-    loaded_model = from_pretrained_keras(MODEL_ID)
-    try:
-        infer = loaded_model.signatures["serving_default"]
-    except (AttributeError, KeyError) as exc:
-        raise RuntimeError("Path Foundation does not expose the expected serving_default signature.") from exc
-    return tf, loaded_model, infer
+    model_dir = snapshot_download(repo_id=MODEL_ID, token=token)
+    loaded_model = tf.keras.models.load_model(model_dir)
+    return tf, loaded_model, loaded_model
 
 
 def resolve_image_path(dataset_root: Path, file_path: str) -> Path:
@@ -116,9 +113,9 @@ def _model_embedding(result: Any, batch_size: int) -> np.ndarray:
     return values
 
 
-def _infer_batch(infer: Any, tf: Any, images: np.ndarray) -> np.ndarray:
+def _infer_batch(model: Any, tf: Any, images: np.ndarray) -> np.ndarray:
     inputs = tf.convert_to_tensor(images, dtype=tf.float32) / 255.0
-    return _model_embedding(infer(inputs), len(images))
+    return _model_embedding(model(inputs, training=False), len(images))
 
 
 def _atomic_save_npz(

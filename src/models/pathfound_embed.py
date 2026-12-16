@@ -79,7 +79,7 @@ def load_model(token: str | None = None) -> tuple[Any, Any, Any]:
 
     login(token=token, add_to_git_credential=False)
     model_dir = snapshot_download(repo_id=MODEL_ID, token=token)
-    loaded_model = tf.keras.models.load_model(model_dir)
+    loaded_model = tf.keras.layers.TFSMLayer(model_dir, call_endpoint="serving_default")
     return tf, loaded_model, loaded_model
 
 
@@ -115,7 +115,7 @@ def _model_embedding(result: Any, batch_size: int) -> np.ndarray:
 
 def _infer_batch(model: Any, tf: Any, images: np.ndarray) -> np.ndarray:
     inputs = tf.convert_to_tensor(images, dtype=tf.float32) / 255.0
-    return _model_embedding(model(inputs, training=False), len(images))
+    return _model_embedding(model(inputs), len(images))
 
 
 def _atomic_save_npz(

@@ -1,195 +1,158 @@
-"""Report generator for ColoVision analysis results (PROJECT.md Section 11).
+"""Fixed-template structured report generator (PROJECT.md Section 11)."""
 
-Uses fixed templates filled from model outputs and the tissue knowledge file.
-Separates "model observation" from "established fact" in the text.
-"""
+from __future__ import annotations
 
-import json
-from datetime import datetime, timezone
-from pathlib import Path
-from typing import Any
+from src.knowledge.loader import CLASS_NAMES
+from src.report.templates import AnalysisReportData
 
-from src.knowledge.loader import get_knowledge
-
-
-DISCLAIMER = (
-    "This is a research and education prototype. It is not a diagnosis. "
-    "A pathologist must review any finding."
-)
+_STATUS_LABELS = {
+    "assessed": "Assessed",
+    "unable_to_assess": "Unable to assess",
+    "model_unavailable": "Model unavailable",
+}
 
 
-def _format_probabilities(probabilities: dict[str, float]) -> str:
-    lines = []
-    for code, prob in sorted(probabilities.items(), key=lambda x: -x[1]):
-        lines.append(f"  - {code}: {prob:.4f} ({prob * 100:.2f}%)")
+def format_assessment_status(status: str) -> str:
+    return _STATUS_LABELS.get(status, status)
+
+
+def render_markdown_report(report: AnalysisReportData) -> str:
+    """Render a deterministic Markdown report separating Model Observations from Established Tissue Facts."""
+    img = report.image
+    mdl = report.model
+    cal_note = "calibrated" if report.threshold_calibrated else "provisional, uncalibrated"
+    demo_prefix = " [DEMO PREVIEW]" if report.is_demo_preview else ""
+
+    lines: list[str] = [
+        f"# ColoVision Tissue Analysis Report{demo_prefix}",
+        "",
+        f"> **Disclaimer:** {report.disclaimer}",
+        "",
+        "## Run Metadata",
+        "",
+        f"- **Analysis ID:** `{report.analysis_id}`",
+        f"- **Timestamp (UTC):** `{report.timestamp_utc}`",
+        f"- **Assessment Status:** **{format_assessment_status(report.assessment_status)}**",
+        f"- **Model:** `{mdl.model_name or 'Unavailable'}` (`{mdl.model_version or 'Unavailable'}`)",
+        "",
+        "---",
+        "",
+        "## Part 1 — Model Observations",
+        "",
+        "### Image Summary",
+        f"- **Filename:** `{img.filename}`",
+        f"- **Dimensions:** `{img.width} x {img.height} px`",
+        f"- **Color Mode:** `{img.original_mode}`" + (" (converted to RGB)" if img.converted_to_rgb else ""),
+        f"- **File Size:** `{img.file_size_bytes / 1024:.1f} KB`",
+        f"- **SHA-256 Hash:** `{img.sha256}`",
+        f"- **Workflow Mode:** `{img.analysis_mode}`"
+        + (f" ({img.grid_rows}x{img.grid_cols} grid, {img.patch_count} patches)" if img.patch_count > 1 else ""),
+    ]
+
+    if img.quality_warnings:
+        lines.append("- **Quality Checks:** " + "; ".join(img.quality_warnings))
+
+    lines.extend(["", "### Classification Summary"])
+    if not mdl.available:
+        lines.append(f"- **Status:** Unavailable — {mdl.unavailable_reason or 'No trained model registered.'}")
+        lines.append("- **Predicted Tissue Category:** Unavailable")
+        lines.append(f"- **Confidence Cutoff:** `{report.confidence_threshold:.2f}` ({cal_note})")
+    else:
+        if report.assessment_status == "unable_to_assess":
+            lines.append("- **Assessment Outcome:** **Unable to assess**")
+            if report.unable_to_assess_reasons:
+                for reason in report.unable_to_assess_reasons:
+                    lines.append(f"  - Reason: {reason}")
+        if report.predicted_class_code:
+            lines.append(
+                f"- **Top Model Class:** `{report.predicted_class_code}` — {report.predicted_class_name or ''}"
+            )
+        else:
+            lines.append("- **Top Model Class:** Unavailable")
+        if report.confidence is not None:
+            lines.append(
+                f"- **Top Probability:** `{report.confidence * 100:.2f}%` "
+                f"(cutoff `{report.confidence_threshold:.2f}`, {cal_note})"
+            )
+        else:
+            lines.append(f"- **Top Probability:** Unavailable (cutoff `{report.confidence_threshold:.2f}`, {cal_note})")
+        if report.inference_time_ms is not None:
+            lines.append(f"- **Inference Time:** `{report.inference_time_ms:.1f} ms`")
+
+    lines.extend(["", "### Nine-Class Probabilities"])
+    if report.probabilities:
+        lines.append("| Class | Probability |")
+        lines.append("|---|---:|")
+        ordered = sorted(
+            ((code, float(report.probabilities.get(code, 0.0))) for code in CLASS_NAMES),
+            key=lambda item: item[1],
+            reverse=True,
+        )
+        for code, prob in ordered:
+            lines.append(f"| {code} | {prob * 100:.2f}% |")
+    else:
+        lines.append("Unavailable (no trained classifier executed).")
+
+    lines.extend(["", "### Unusual-Pattern Analysis"])
+    up = report.unusual_patterns
+    if up.status == "available":
+        flagged_text = "Unusual pattern flagged" if up.is_flagged else "Within reference threshold"
+        lines.append(f"- **Pattern Status:** {flagged_text}")
+        if up.score is not None and up.threshold is not None:
+            lines.append(f"- **Cosine k-NN Distance:** `{up.score:.4f}` (threshold `{up.threshold:.4f}`)")
+        if up.flagged_patch_count is not None and up.total_patches is not None:
+            lines.append(f"- **Flagged Patches:** `{up.flagged_patch_count} / {up.total_patches}`")
+        lines.append(
+            "- *Note:* An unusual-pattern flag reflects distance from training reference embeddings and is not a diagnosis."
+        )
+    else:
+        lines.append(f"- **Status:** Unavailable — {up.unavailable_reason or 'Anomaly detector not available.'}")
+
+    lines.extend(["", "### Visual Explanations"])
+    exp = report.explanations
+    lines.append(f"- **Patch Grid:** {'Available' if exp.patch_grid_available else 'Unavailable'} — {exp.patch_grid_note}")
+    lines.append(f"- **Grad-CAM:** {'Available' if exp.gradcam_available else 'Unavailable'} — {exp.gradcam_note}")
+    lines.append(
+        f"- **Anomaly Heatmap:** {'Available' if exp.anomaly_heatmap_available else 'Unavailable'} — {exp.anomaly_heatmap_note}"
+    )
+    lines.append(
+        f"- **Similar Training Patches:** {'Available' if exp.similar_patches_available else 'Unavailable'} — {exp.similar_patches_note}"
+    )
+
+    lines.extend(
+        [
+            "",
+            "---",
+            "",
+            "## Part 2 — Established Tissue Facts (Knowledge Base)",
+            "",
+            "*The factual reference below comes solely from the curated tissue knowledge file and is separate from model observations.*",
+            "",
+        ]
+    )
+    kb = report.knowledge
+    if kb is not None and not kb.is_fallback:
+        lines.extend(
+            [
+                f"- **Tissue Category:** `{kb.code}` — {kb.name}",
+                f"- **Verification Status:** {kb.verification_label}",
+                f"- **Definition:** {kb.definition}",
+                f"- **Main Cells:** {kb.main_cells}",
+                f"- **Microscopic Appearance:** {kb.microscopic_appearance}",
+                f"- **Function:** {kb.function}",
+                f"- **Relevance to Colon:** {kb.relevance_to_colon}",
+                f"- **Context & Distinction from Disease:** {kb.disease_associations}",
+            ]
+        )
+        if kb.sources:
+            lines.append("- **Sources:**")
+            for src in kb.sources:
+                lines.append(f"  - {src}")
+    else:
+        lines.append("Unavailable — no assessed tissue category or matching knowledge entry.")
+
+    lines.extend(["", "---", "", "## Part 3 — Limitations & Research Notice", ""])
+    for limit in report.limitations:
+        lines.append(f"- {limit}")
+    lines.extend(["", f"**Mandatory Notice:** {report.disclaimer}", ""])
     return "\n".join(lines)
-
-
-def generate_report(
-    *,
-    image_name: str,
-    predicted_class: str,
-    confidence: float,
-    probabilities: dict[str, float],
-    model_name: str,
-    model_version: str,
-    anomaly_result: dict[str, Any] | None = None,
-    gradcam_available: bool = False,
-    knowledge_path: str | Path | None = None,
-    run_id: str | None = None,
-) -> str:
-    """Generate a text report from analysis results.
-
-    Parameters
-    ----------
-    image_name : str
-        Name of the uploaded image.
-    predicted_class : str
-        Predicted class code (e.g. "TUM", "NORM").
-    confidence : float
-        Top-class probability (0-1).
-    probabilities : dict[str, float]
-        Class code -> probability for all 9 classes.
-    model_name : str
-        Name of the model used.
-    model_version : str
-        Version of the model used.
-    anomaly_result : dict, optional
-        Anomaly detection result with keys: flagged (bool), score (float),
-        threshold (float), flagged_patches (list).
-    gradcam_available : bool
-        Whether Grad-CAM heatmap was generated.
-    knowledge_path : str | Path, optional
-        Path to tissue_knowledge.json.
-    run_id : str, optional
-        Saved run identifier.
-    """
-    knowledge = get_knowledge(predicted_class, knowledge_path) if knowledge_path else None
-
-    lines: list[str] = []
-    lines.append("# ColoVision Analysis Report")
-    lines.append("")
-    lines.append(f"**Generated:** {datetime.now(timezone.utc).isoformat()}")
-    if run_id:
-        lines.append(f"**Run ID:** {run_id}")
-    lines.append(f"**Image:** {image_name}")
-    lines.append(f"**Model:** {model_name} (version {model_version})")
-    lines.append("")
-
-    # --- Image summary ---
-    lines.append("## Image Summary")
-    lines.append("")
-    lines.append(f"Uploaded image: {image_name}")
-    lines.append("")
-
-    # --- Model observation (separated from established fact) ---
-    lines.append("## Model Observation")
-    lines.append("")
-    lines.append(f"**Predicted class:** {predicted_class}")
-    lines.append(f"**Confidence:** {confidence:.4f} ({confidence * 100:.2f}%)")
-    lines.append("")
-    lines.append("**Class probabilities:**")
-    lines.append(_format_probabilities(probabilities))
-    lines.append("")
-
-    # --- Established fact from knowledge file ---
-    lines.append("## Tissue Facts (Established Knowledge)")
-    lines.append("")
-    if knowledge:
-        lines.append(f"**Tissue:** {knowledge.get('name', predicted_class)}")
-        lines.append(f"**Definition:** {knowledge.get('definition', 'Not available.')}")
-        lines.append(f"**Main cells:** {knowledge.get('main_cells', 'Not available.')}")
-        lines.append(f"**Microscopic appearance:** {knowledge.get('microscopic_appearance', 'Not available.')}")
-        lines.append(f"**Function:** {knowledge.get('function', 'Not available.')}")
-        lines.append(f"**Relevance to colon:** {knowledge.get('relevance_to_colon', 'Not available.')}")
-        if knowledge.get("disease_associations"):
-            lines.append(f"**Disease associations:** {knowledge['disease_associations']}")
-        if knowledge.get("sources"):
-            lines.append(f"**Sources:** {', '.join(knowledge['sources'])}")
-    else:
-        lines.append("*No knowledge entry available for this class.*")
-    lines.append("")
-
-    # --- Grad-CAM ---
-    lines.append("## Visual Explanation")
-    lines.append("")
-    if gradcam_available:
-        lines.append("Grad-CAM heatmap generated for the predicted class. Highlighted regions indicate")
-        lines.append("the image areas most influential for the model's prediction.")
-    else:
-        lines.append("Grad-CAM not available for this model type.")
-    lines.append("")
-
-    # --- Anomaly result ---
-    lines.append("## Unusual Pattern Detection")
-    lines.append("")
-    if anomaly_result:
-        flagged = anomaly_result.get("flagged", False)
-        score = anomaly_result.get("score", 0.0)
-        threshold = anomaly_result.get("threshold", 0.0)
-        lines.append(f"**Flagged:** {'Yes' if flagged else 'No'}")
-        lines.append(f"**Anomaly score:** {score:.4f}")
-        lines.append(f"**Threshold:** {threshold:.4f}")
-        if anomaly_result.get("flagged_patches"):
-            lines.append(f"**Flagged patches:** {len(anomaly_result['flagged_patches'])}")
-            lines.append("  (see heatmap for locations)")
-    else:
-        lines.append("*Anomaly detection not run.*")
-    lines.append("")
-
-    # --- Limits ---
-    lines.append("## Limits")
-    lines.append("")
-    lines.append("- The system does not name a disease and does not diagnose.")
-    lines.append("- The term 'unusual pattern' is used; no diagnostic claim is made.")
-    lines.append("- NCT-CRC-HE-100K has no patient IDs; validation metrics may be optimistic.")
-    lines.append("- Validation scores may not reflect performance on new patients.")
-    lines.append("")
-
-    # --- Disclaimer ---
-    lines.append("## Disclaimer")
-    lines.append("")
-    lines.append(DISCLAIMER)
-    lines.append("")
-
-    return "\n".join(lines)
-
-
-def save_report(report_text: str, output_path: str | Path) -> Path:
-    """Save report text to a file and return the path."""
-    output_path = Path(output_path)
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    output_path.write_text(report_text, encoding="utf-8")
-    return output_path
-
-
-def generate_json_report(
-    *,
-    run_id: str,
-    image_name: str,
-    image_hash: str,
-    model_name: str,
-    model_version: str,
-    predicted_class: str,
-    confidence: float,
-    probabilities: dict[str, float],
-    anomaly_result: dict[str, Any] | None = None,
-    gradcam_available: bool = False,
-    report_text: str | None = None,
-) -> dict[str, Any]:
-    """Generate a JSON-serializable report object for saving runs."""
-    return {
-        "run_id": run_id,
-        "timestamp": datetime.now(timezone.utc).isoformat(),
-        "image_name": image_name,
-        "image_hash": image_hash,
-        "model_name": model_name,
-        "model_version": model_version,
-        "predicted_class": predicted_class,
-        "confidence": confidence,
-        "probabilities": probabilities,
-        "anomaly_result": anomaly_result,
-        "gradcam_available": gradcam_available,
-        "report_text": report_text,
-        "disclaimer": DISCLAIMER,
-    }

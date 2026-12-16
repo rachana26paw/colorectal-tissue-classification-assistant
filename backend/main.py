@@ -1,407 +1,199 @@
-"""ColoVision FastAPI backend (Stage 6 - Model Integration).
+"""ColoVision FastAPI application and HTTP endpoints."""
 
-Endpoints:
-  GET  /models              - List registered models with metrics
-  POST /analyze             - Upload image, choose model, run classification + anomaly + report
-  GET  /runs                - List saved runs
-  GET  /runs/{run_id}       - Get a saved run
-  DELETE /runs/{run_id}     - Delete a saved run
-  POST  /compare            - Run same image on multiple models
-  GET  /knowledge/{code}    - Tissue knowledge entry for a class code
-"""
+from __future__ import annotations
 
-import hashlib
-import io
 import json
-import uuid
-from datetime import datetime, timezone
-from pathlib import Path
-from typing import Any
+import re
+from typing import Annotated
 
-import joblib
-import numpy as np
-import torch
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Query, Response, UploadFile
+from fastapi.concurrency import run_in_threadpool
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from PIL import Image
-from torch.utils.data import DataLoader
 
-from src.data.dataset import (
-    CLASS_NAMES,
-    CLASS_TO_INDEX,
-    ColorectalHistologyDataset,
-    build_eval_transform,
-    load_stats,
+from backend.config import BackendSettings
+from backend.schemas import (
+    AnalyzeResponse,
+    CompareResponse,
+    DeleteRunResponse,
+    HealthResponse,
+    KnowledgeListResponse,
+    ModelsResponse,
+    RunDetailSchema,
+    RunListResponse,
+    TissueKnowledgeSchema,
 )
-from src.eval.metrics import classification_metrics, expected_calibration_error
-from src.explain.gradcam import GradCAM, save_heatmap
-from src.knowledge.loader import get_knowledge, get_all_knowledge
-from src.registry.model_registry import load_model, list_models
-from backend.model_loader import ColoVisionModel, list_registered_models as _list_models
-from backend.anomaly_service import AnomalyService
-from src.report.generator import generate_report, generate_json_report, DISCLAIMER
+from backend.services import (
+    ApiValidationError,
+    build_run_pdf,
+    execute_analyze,
+    execute_compare,
+    get_all_knowledge,
+    get_health,
+    get_knowledge_entry,
+    get_models_catalog,
+    get_run_detail,
+    get_runs_list,
+    remove_run,
+)
+from src.registry.run_history import RunHistoryError
 
-# ---------------------------------------------------------------------------
-# Paths
-# ---------------------------------------------------------------------------
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
-REGISTRY_ROOT = PROJECT_ROOT / "experiments" / "models"
-RUNS_DIR = PROJECT_ROOT / "experiments" / "runs"
-EMBEDDINGS_DIR = PROJECT_ROOT / "embeddings"
-DATA_ROOT = PROJECT_ROOT / "dataset"  # NCT-CRC-HE-100K local data
-
-RUNS_DIR.mkdir(parents=True, exist_ok=True)
-
-# ---------------------------------------------------------------------------
-# App
-# ---------------------------------------------------------------------------
-app = FastAPI(title="ColoVision API", version="1.0.0")
-
-# In-memory cache of loaded models (name/version -> ColoVisionModel)
-_model_cache: dict[str, ColoVisionModel] = {}
-_anomaly_cache: dict[str, AnomalyService] = {}
+_SAFE_RUN_ID_RE = re.compile(r"^[A-Za-z0-9._-]{1,80}$")
 
 
-def _cache_key(name: str, version: str) -> str:
-    return f"{name}/{version}"
+def _validate_run_id(run_id: str) -> str:
+    if not _SAFE_RUN_ID_RE.fullmatch(run_id):
+        raise HTTPException(status_code=400, detail="Invalid run_id format.")
+    return run_id
 
 
-def _get_model(name: str, version: str) -> ColoVisionModel:
-    key = _cache_key(name, version)
-    if key not in _model_cache:
-        _model_cache[key] = ColoVisionModel(name, version, REGISTRY_ROOT)
-    return _model_cache[key]
-
-
-def _get_anomaly(name: str, version: str) -> AnomalyService:
-    key = _cache_key(name, version)
-    if key not in _anomaly_cache:
-        _anomaly_cache[key] = AnomalyService(name, version, REGISTRY_ROOT)
-    return _anomaly_cache[key]
-
-
-def _load_embedding_archive(embeddings_dir: Path, split_name: str) -> tuple[np.ndarray, np.ndarray]:
-    """Load embeddings and labels from a .npz archive."""
-    archive_path = embeddings_dir / f"{split_name}.npz"
-    if not archive_path.is_file():
-        raise FileNotFoundError(f"Embedding archive not found: {archive_path}")
-    with np.load(archive_path, allow_pickle=False) as archive:
-        emb = np.asarray(archive["emb"], dtype=np.float32)
-        labels = np.asarray(archive["labels"], dtype=np.int64)
-    return emb, labels
-
-
-def _image_hash(image_bytes: bytes) -> str:
-    return hashlib.sha256(image_bytes).hexdigest()
-
-
-def _preprocess_image(image: Image.Image, mean: tuple[float, ...], std: tuple[float, ...]) -> torch.Tensor:
-    """Convert PIL image to normalized tensor (1, 3, 224, 224)."""
-    transform = build_eval_transform(mean=mean, std=std)
-    tensor = transform(image).unsqueeze(0)  # (1, 3, 224, 224)
-    return tensor
-
-
-# ---------------------------------------------------------------------------
-# Endpoints
-# ---------------------------------------------------------------------------
-
-@app.get("/")
-def root():
-    return {
-        "name": "ColoVision API",
-        "version": "1.0.0",
-        "description": "Research prototype for colorectal tissue classification",
-        "disclaimer": DISCLAIMER,
-    }
-
-
-@app.get("/models")
-def list_models_endpoint():
-    """List all registered model versions with validation/test metrics."""
-    models = _list_models(REGISTRY_ROOT)
-    # Simplify for frontend
-    result = []
-    for m in models:
-        result.append({
-            "name": m.get("model"),
-            "version": m.get("version"),
-            "model_type": m.get("model_type"),
-            "date": m.get("date"),
-            "metrics_val": m.get("metrics_val", {}),
-            "metrics_test": m.get("metrics_test", {}),
-            "registry_path": m.get("registry_path"),
-            "weights_file": m.get("weights_file"),
-        })
-    return {"models": result, "count": len(result)}
-
-
-@app.post("/analyze")
-async def analyze(
-    image: UploadFile = File(...),
-    model_name: str = Form(...),
-    model_version: str = Form("v001"),
-):
-    """Analyze an uploaded image with the selected model.
-
-    Returns: prediction, probabilities, anomaly score, Grad-CAM availability,
-    knowledge card, and a text report.
-    """
-    # Validate model exists
-    try:
-        model = _get_model(model_name, model_version)
-    except Exception as exc:
-        raise HTTPException(status_code=404, detail=f"Model not found: {model_name}/{model_version}: {exc}")
-
-    anomaly = _get_anomaly(model_name, model_version)
-
-    # Read and validate image
-    image_bytes = await image.read()
-    image_hash = _image_hash(image_bytes)
-    try:
-        pil_image = Image.open(io.BytesIO(image_bytes)).convert("RGB")
-    except Exception as exc:
-        raise HTTPException(status_code=400, detail=f"Invalid image file: {exc}")
-
-    # Preprocess
-    mean = tuple(model.preprocess.get("mean", (0.485, 0.456, 0.406)))
-    std = tuple(model.preprocess.get("std", (0.229, 0.224, 0.225)))
-    input_tensor = _preprocess_image(pil_image, mean, std)
-
-    # Run inference
-    try:
-        pred_index, probabilities, logits = model.predict(input_tensor)
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail=f"Inference failed: {exc}")
-
-    predicted_class = CLASS_NAMES[pred_index]
-    confidence = float(probabilities[pred_index])
-    prob_dict = {CLASS_NAMES[i]: float(probabilities[i]) for i in range(len(CLASS_NAMES))}
-
-    # Anomaly detection
-    anomaly_result = None
-    if anomaly.is_available() and model.model_type == "embedding_classifier":
-        # For Path Foundation, we need the embedding
-        # Re-run the embedding path to get the 384-dim vector
-        import tensorflow as tf
-        img = input_tensor[0].cpu().numpy()
-        img = np.transpose(img, (1, 2, 0))
-        mean_arr = np.array(mean)
-        std_arr = np.array(std)
-        img = (img * std_arr + mean_arr) * 255.0
-        img = np.clip(img, 0, 255).astype(np.uint8)
-        img_batch = img[None, ...].astype(np.float32) / 255.0
-        embedding = model.embed_model(img_batch, training=False)
-        if hasattr(embedding, "numpy"):
-            embedding = embedding.numpy()
-        embedding = np.asarray(embedding, dtype=np.float32).reshape(1, -1)
-        anomaly_result = anomaly.score(embedding, pred_index)
-
-    # Grad-CAM for CNN models
-    gradcam_available = False
-    gradcam_path = None
-    if model.model_type == "cnn" and hasattr(model.model, "features"):
+def _parse_model_ids_field(raw: str | None) -> list[str] | None:
+    if raw is None or not raw.strip():
+        return None
+    stripped = raw.strip()
+    if stripped.startswith("["):
         try:
-            target_layer = model.model.features[-1]
-            gradcam = GradCAM(model.model, target_layer)
-            heatmap = gradcam.generate(input_tensor, pred_index)
-            gradcam_dir = RUNS_DIR / "gradcam"
-            gradcam_dir.mkdir(parents=True, exist_ok=True)
-            gradcam_path = gradcam_dir / f"{image_hash}_{model_name}_{model_version}.png"
-            save_heatmap(pil_image, heatmap, gradcam_path)
-            gradcam_available = True
-        except Exception:
-            gradcam_available = False
-
-    # Knowledge card
-    knowledge = get_knowledge(predicted_class)
-
-    # Generate report
-    run_id = str(uuid.uuid4())
-    report_text = generate_report(
-        image_name=image.filename or "uploaded_image",
-        predicted_class=predicted_class,
-        confidence=confidence,
-        probabilities=prob_dict,
-        model_name=model_name,
-        model_version=model_version,
-        anomaly_result=anomaly_result,
-        gradcam_available=gradcam_available,
-    )
-
-    # Save run as JSON
-    json_report = generate_json_report(
-        run_id=run_id,
-        image_name=image.filename or "uploaded_image",
-        image_hash=image_hash,
-        model_name=model_name,
-        model_version=model_version,
-        predicted_class=predicted_class,
-        confidence=confidence,
-        probabilities=prob_dict,
-        anomaly_result=anomaly_result,
-        gradcam_available=gradcam_available,
-        report_text=report_text,
-    )
-    run_path = RUNS_DIR / f"{run_id}.json"
-    run_path.write_text(json.dumps(json_report, indent=2), encoding="utf-8")
-
-    return {
-        "run_id": run_id,
-        "image_name": image.filename,
-        "predicted_class": predicted_class,
-        "confidence": confidence,
-        "probabilities": prob_dict,
-        "model_name": model_name,
-        "model_version": model_version,
-        "anomaly": anomaly_result,
-        "gradcam_available": gradcam_available,
-        "gradcam_url": f"/runs/{run_id}/gradcam" if gradcam_available else None,
-        "knowledge": knowledge,
-        "report": report_text,
-        "disclaimer": DISCLAIMER,
-    }
-
-
-@app.get("/runs")
-def list_runs():
-    """List all saved analysis runs."""
-    runs = []
-    for run_file in sorted(RUNS_DIR.glob("*.json")):
-        try:
-            data = json.loads(run_file.read_text(encoding="utf-8"))
-            runs.append({
-                "run_id": data.get("run_id"),
-                "timestamp": data.get("timestamp"),
-                "image_name": data.get("image_name"),
-                "model_name": data.get("model_name"),
-                "model_version": data.get("model_version"),
-                "predicted_class": data.get("predicted_class"),
-                "confidence": data.get("confidence"),
-            })
-        except Exception:
-            continue
-    return {"runs": runs, "count": len(runs)}
-
-
-@app.get("/runs/{run_id}")
-def get_run(run_id: str):
-    """Get a saved analysis run by ID."""
-    run_path = RUNS_DIR / f"{run_id}.json"
-    if not run_path.is_file():
-        raise HTTPException(status_code=404, detail=f"Run not found: {run_id}")
-    return json.loads(run_path.read_text(encoding="utf-8"))
-
-
-@app.delete("/runs/{run_id}")
-def delete_run(run_id: str):
-    """Delete a saved analysis run."""
-    run_path = RUNS_DIR / f"{run_id}.json"
-    if not run_path.is_file():
-        raise HTTPException(status_code=404, detail=f"Run not found: {run_id}")
-    run_path.unlink()
-    # Also delete gradcam if present
-    for gc in RUNS_DIR.glob("gradcam/*.png"):
-        if run_id in gc.name:
-            gc.unlink()
-    return {"status": "deleted", "run_id": run_id}
-
-
-@app.post("/compare")
-async def compare(
-    image: UploadFile = File(...),
-    model_ids: str = Form(...),  # JSON array of ["name/version", ...]
-):
-    """Run the same image on multiple models and compare results."""
-    try:
-        model_list = json.loads(model_ids)
-    except json.JSONDecodeError:
-        raise HTTPException(status_code=400, detail="model_ids must be a JSON array")
-
-    image_bytes = await image.read()
-    try:
-        pil_image = Image.open(io.BytesIO(image_bytes)).convert("RGB")
-    except Exception as exc:
-        raise HTTPException(status_code=400, detail=f"Invalid image file: {exc}")
-
-    results = []
-    for model_id in model_list:
-        if "/" not in model_id:
-            results.append({"model_id": model_id, "error": "Invalid model_id format (use name/version)"})
-            continue
-        name, version = model_id.split("/", 1)
-        try:
-            model = _get_model(name, version)
-            mean = tuple(model.preprocess.get("mean", (0.485, 0.456, 0.406)))
-            std = tuple(model.preprocess.get("std", (0.229, 0.224, 0.225)))
-            input_tensor = _preprocess_image(pil_image, mean, std)
-            pred_index, probabilities, _ = model.predict(input_tensor)
-            predicted_class = CLASS_NAMES[pred_index]
-            confidence = float(probabilities[pred_index])
-            anomaly = _get_anomaly(name, version)
-            anomaly_result = None
-            if anomaly.is_available() and model.model_type == "embedding_classifier":
-                import tensorflow as tf
-                img = input_tensor[0].cpu().numpy()
-                img = np.transpose(img, (1, 2, 0))
-                mean_arr = np.array(mean)
-                std_arr = np.array(std)
-                img = (img * std_arr + mean_arr) * 255.0
-                img = np.clip(img, 0, 255).astype(np.uint8)
-                img_batch = img[None, ...].astype(np.float32) / 255.0
-                embedding = model.embed_model(img_batch, training=False)
-                if hasattr(embedding, "numpy"):
-                    embedding = embedding.numpy()
-                embedding = np.asarray(embedding, dtype=np.float32).reshape(1, -1)
-                anomaly_result = anomaly.score(embedding, pred_index)
-
-            results.append({
-                "model_id": model_id,
-                "model_name": name,
-                "model_version": version,
-                "predicted_class": predicted_class,
-                "confidence": confidence,
-                "probabilities": {CLASS_NAMES[i]: float(probabilities[i]) for i in range(len(CLASS_NAMES))},
-                "anomaly": anomaly_result,
-            })
+            parsed = json.loads(stripped)
+            if not isinstance(parsed, list) or not all(isinstance(x, str) for x in parsed):
+                raise ValueError("model_ids must be a JSON array of strings.")
+            return parsed
         except Exception as exc:
-            results.append({"model_id": model_id, "error": str(exc)})
-
-    # Check agreement
-    predictions = [r.get("predicted_class") for r in results if "predicted_class" in r]
-    agreement = len(set(predictions)) == 1 if predictions else False
-
-    return {
-        "image_name": image.filename,
-        "results": results,
-        "agreement": agreement,
-        "disclaimer": DISCLAIMER,
-    }
+            raise HTTPException(status_code=422, detail=f"Invalid model_ids JSON: {exc}") from exc
+    return [part.strip() for part in stripped.split(",") if part.strip()]
 
 
-@app.get("/knowledge/{class_code}")
-def get_knowledge_endpoint(class_code: str):
-    """Get tissue knowledge entry for a class code."""
-    knowledge = get_knowledge(class_code.upper())
-    if knowledge is None:
-        raise HTTPException(status_code=404, detail=f"Knowledge not found for class: {class_code}")
-    return knowledge
+def create_app(settings: BackendSettings | None = None) -> FastAPI:
+    cfg = settings or BackendSettings.from_env()
+
+    api = FastAPI(
+        title="ColoVision API",
+        description=(
+            "Colorectal histopathology research & education prototype API. "
+            "Not a diagnostic tool."
+        ),
+        version="0.5.0",
+    )
+
+    api.add_middleware(
+        CORSMiddleware,
+        allow_origins=list(cfg.cors_origins),
+        allow_credentials=False,
+        allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
+        allow_headers=["*"],
+    )
+
+    @api.exception_handler(ApiValidationError)
+    async def _handle_validation_error(_request, exc: ApiValidationError):
+        return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
+
+    @api.exception_handler(RunHistoryError)
+    async def _handle_db_error(_request, _exc: RunHistoryError):
+        return JSONResponse(
+            status_code=503,
+            content={"detail": "Run history database is unavailable."},
+        )
+
+    @api.get("/health", response_model=HealthResponse, tags=["System"])
+    async def health_endpoint() -> HealthResponse:
+        return await run_in_threadpool(get_health, cfg)
+
+    @api.get("/models", response_model=ModelsResponse, tags=["Models"])
+    async def models_endpoint() -> ModelsResponse:
+        return await run_in_threadpool(get_models_catalog, cfg)
+
+    @api.post("/analyze", response_model=AnalyzeResponse, tags=["Inference"])
+    async def analyze_endpoint(
+        file: Annotated[UploadFile, File(description="Colorectal H&E image (PNG, JPG, or TIF)")],
+        model_name: Annotated[str | None, Form()] = None,
+        model_version: Annotated[str | None, Form()] = None,
+        confidence_threshold: Annotated[float | None, Form()] = None,
+        save_run: Annotated[bool, Form()] = False,
+        store_image_consent: Annotated[bool, Form()] = False,
+        demo_mode: Annotated[bool, Form()] = False,
+    ) -> AnalyzeResponse:
+        raw_bytes = await file.read()
+        cutoff = cfg.default_confidence_threshold if confidence_threshold is None else confidence_threshold
+        return await run_in_threadpool(
+            execute_analyze,
+            filename=file.filename or "specimen.png",
+            raw_bytes=raw_bytes,
+            model_name=model_name or None,
+            model_version=model_version or None,
+            confidence_threshold=cutoff,
+            save_to_history=save_run,
+            store_image_consent=store_image_consent,
+            demo_mode=demo_mode,
+            settings=cfg,
+        )
+
+    @api.post("/compare", response_model=CompareResponse, tags=["Inference"])
+    async def compare_endpoint(
+        file: Annotated[UploadFile, File(description="Colorectal H&E image (PNG, JPG, or TIF)")],
+        model_ids: Annotated[str | None, Form(description="JSON array or comma-separated list of model/version IDs")] = None,
+        confidence_threshold: Annotated[float | None, Form()] = None,
+        demo_mode: Annotated[bool, Form()] = False,
+    ) -> CompareResponse:
+        raw_bytes = await file.read()
+        parsed_ids = _parse_model_ids_field(model_ids)
+        cutoff = cfg.default_confidence_threshold if confidence_threshold is None else confidence_threshold
+        return await run_in_threadpool(
+            execute_compare,
+            filename=file.filename or "specimen.png",
+            raw_bytes=raw_bytes,
+            model_ids=parsed_ids,
+            confidence_threshold=cutoff,
+            demo_mode=demo_mode,
+            settings=cfg,
+        )
+
+    @api.get("/runs", response_model=RunListResponse, tags=["History"])
+    async def list_runs_endpoint(
+        search: Annotated[str, Query(max_length=120)] = "",
+        model: Annotated[str, Query(max_length=120)] = "",
+        tissue_class: Annotated[str, Query(max_length=16)] = "",
+        status: Annotated[str, Query(max_length=32)] = "",
+        limit: Annotated[int, Query(ge=1, le=500)] = 200,
+    ) -> RunListResponse:
+        return await run_in_threadpool(
+            get_runs_list,
+            search=search,
+            model=model,
+            tissue_class=tissue_class,
+            status=status,
+            limit=limit,
+            settings=cfg,
+        )
+
+    @api.get("/runs/{run_id}", response_model=RunDetailSchema, tags=["History"])
+    async def get_run_endpoint(run_id: str) -> RunDetailSchema:
+        safe_id = _validate_run_id(run_id)
+        return await run_in_threadpool(get_run_detail, safe_id, cfg)
+
+    @api.delete("/runs/{run_id}", response_model=DeleteRunResponse, tags=["History"])
+    async def delete_run_endpoint(run_id: str) -> DeleteRunResponse:
+        safe_id = _validate_run_id(run_id)
+        deleted = await run_in_threadpool(remove_run, safe_id, cfg)
+        return DeleteRunResponse(deleted=deleted, run_id=safe_id)
+
+    @api.get("/runs/{run_id}/pdf", tags=["History"])
+    async def run_pdf_endpoint(run_id: str) -> Response:
+        safe_id = _validate_run_id(run_id)
+        pdf_bytes = await run_in_threadpool(build_run_pdf, safe_id, cfg)
+        return Response(
+            content=pdf_bytes,
+            media_type="application/pdf",
+            headers={"Content-Disposition": f'attachment; filename="colovision_{safe_id}.pdf"'},
+        )
+
+    @api.get("/knowledge", response_model=KnowledgeListResponse, tags=["Knowledge"])
+    async def list_knowledge_endpoint() -> KnowledgeListResponse:
+        return await run_in_threadpool(get_all_knowledge, cfg)
+
+    @api.get("/knowledge/{code}", response_model=TissueKnowledgeSchema, tags=["Knowledge"])
+    async def get_knowledge_endpoint(code: str) -> TissueKnowledgeSchema:
+        return await run_in_threadpool(get_knowledge_entry, code, cfg)
+
+    return api
 
 
-@app.get("/knowledge")
-def get_all_knowledge_endpoint():
-    """Get all tissue knowledge entries."""
-    return get_all_knowledge()
-
-
-@app.get("/health")
-def health():
-    return {"status": "ok", "models_cached": len(_model_cache)}
-
-
-# ---------------------------------------------------------------------------
-# Run with: uvicorn backend.main:app --reload --app-dir .
-# ---------------------------------------------------------------------------
-if __name__ == "__main__":
-    import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+app = create_app()

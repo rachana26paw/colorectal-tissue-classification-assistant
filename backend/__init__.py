@@ -1,0 +1,1 @@
+"""ColoVision FastAPI backend package."""

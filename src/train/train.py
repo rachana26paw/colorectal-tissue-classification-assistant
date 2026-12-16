@@ -72,7 +72,7 @@ def train(args: argparse.Namespace) -> Path:
     data_root = Path(args.data_root).resolve()
     split_dir = data_root / "splits"
     train_csv = split_dir / "debug_train.csv" if args.debug and (split_dir / "debug_train.csv").is_file() else split_dir / "train.csv"
-    val_csv = split_dir / "val_epoch.csv" if args.val_subset else split_dir / "val.csv"
+    val_csv = split_dir / "val.csv"
     if not train_csv.is_file() or not val_csv.is_file():
         raise FileNotFoundError("Canonical train and val split CSVs are required")
 

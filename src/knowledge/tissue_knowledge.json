@@ -1,0 +1,110 @@
+{
+  "ADI": {
+    "code": "ADI",
+    "name": "Adipose tissue",
+    "definition": "Connective tissue composed of adipocytes (fat cells) used for energy storage and cushioning.",
+    "main_cells": "Adipocytes",
+    "microscopic_appearance": "Large clear circular vacuoles (fat droplets) pushing nuclei to the cell periphery; signet-ring appearance.",
+    "function": "Energy storage, thermal insulation, mechanical cushioning.",
+    "relevance_to_colon": "Present in submucosa and serosa of the colon; abundant in pericolic fat.",
+    "disease_associations": "",
+    "sources": ["Robbins Basic Pathology", "Histology: A Text and Atlas"],
+    "verified_by": ""
+  },
+  "BACK": {
+    "code": "BACK",
+    "name": "Background (no tissue)",
+    "definition": "Image regions without biological tissue (glass slide, air, marker ink).",
+    "main_cells": "None",
+    "microscopic_appearance": "Uniform blank or artifact area; no cellular structures.",
+    "function": "Non-tissue region; artifact of slide preparation or image cropping.",
+    "relevance_to_colon": "Not a tissue class; indicates regions outside the tissue section.",
+    "disease_associations": "",
+    "sources": [],
+    "verified_by": ""
+  },
+  "DEB": {
+    "code": "DEB",
+    "name": "Debris",
+    "definition": "Cellular debris and necrotic material without intact tissue architecture.",
+    "main_cells": "Cell fragments, necrotic remnants",
+    "microscopic_appearance": "Irregular amorphous material, fragmented nuclei, eosinophilic debris.",
+    "function": "Non-functional remnant of tissue breakdown.",
+    "relevance_to_colon": "May appear in ulcerated or necrotic lesions.",
+    "disease_associations": "",
+    "sources": [],
+    "verified_by": ""
+  },
+  "LYM": {
+    "code": "LYM",
+    "name": "Lymphocytes",
+    "definition": "Aggregate of small lymphoid cells with scant cytoplasm and dense nuclei.",
+    "main_cells": "Lymphocytes",
+    "microscopic_appearance": "Small round cells with dark, round nuclei and thin rim of cytoplasm; loosely clustered.",
+    "function": "Immune surveillance and response.",
+    "relevance_to_colon": "Present in lamina propria; increased in inflammation and lymphoid aggregates.",
+    "disease_associations": "",
+    "sources": ["Robbins Basic Pathology"],
+    "verified_by": ""
+  },
+  "MUC": {
+    "code": "MUC",
+    "name": "Mucus",
+    "definition": "Mucinous material produced by goblet cells or mucinous tumors.",
+    "main_cells": "Mucus-containing epithelial cells",
+    "microscopic_appearance": "Pools of pale mucin, sometimes with floating epithelial cells or mucin lakes.",
+    "function": "Lubrication and protection of epithelial surfaces.",
+    "relevance_to_colon": "Abundant in normal colonic mucosa; excessive mucin in mucinous adenocarcinoma.",
+    "disease_associations": "Mucinous adenocarcinoma",
+    "sources": [],
+    "verified_by": ""
+  },
+  "MUS": {
+    "code": "MUS",
+    "name": "Smooth muscle",
+    "definition": "Smooth muscle tissue from the muscularis propria of the colon wall.",
+    "main_cells": "Smooth muscle cells (spindle cells)",
+    "microscopic_appearance": "Interlacing bundles of spindle-shaped cells with eosinophilic cytoplasm and cigar-shaped nuclei.",
+    "function": "Peristalsis and colonic motility.",
+    "relevance_to_colon": "Forms the muscularis propria layer of the colon wall.",
+    "disease_associations": "",
+    "sources": [],
+    "verified_by": ""
+  },
+  "NORM": {
+    "code": "NORM",
+    "name": "Normal colon mucosa",
+    "definition": "Normal colonic mucosa with intact crypt architecture.",
+    "main_cells": "Colonocytes (absorptive cells), goblet cells",
+    "microscopic_appearance": "Straight, tubular crypts lined by columnar epithelium with goblet cells; no architectural distortion.",
+    "function": "Absorption and secretion in the colon.",
+    "relevance_to_colon": "Normal reference tissue for colorectal histology.",
+    "disease_associations": "",
+    "sources": ["Robbins Basic Pathology"],
+    "verified_by": ""
+  },
+  "STR": {
+    "code": "STR",
+    "name": "Cancer-associated stroma",
+    "definition": "Stromal tissue associated with malignancy, including fibroblasts and extracellular matrix.",
+    "main_cells": "Fibroblasts, myofibroblasts, inflammatory cells",
+    "microscopic_appearance": "Pink collagenous stroma with spindle cells; may show desmoplastic reaction around tumor glands.",
+    "function": "Structural support; tumor microenvironment in carcinoma.",
+    "relevance_to_colon": "Desmoplastic stroma is a hallmark of invasive colorectal adenocarcinoma.",
+    "disease_associations": "Colorectal adenocarcinoma (desmoplastic stroma)",
+    "sources": [],
+    "verified_by": ""
+  },
+  "TUM": {
+    "code": "TUM",
+    "name": "Colorectal adenocarcinoma epithelium",
+    "definition": "Malignant gland-forming epithelial cells of colorectal adenocarcinoma.",
+    "main_cells": "Adenocarcinoma cells (gland-forming malignant epithelium)",
+    "microscopic_appearance": "Irregular, crowded, distorted glands; nuclear atypia; loss of normal crypt architecture; may have cribriform pattern.",
+    "function": "Malignant neoplastic tissue.",
+    "relevance_to_colon": "Most common malignant tumor of the colon and rectum.",
+    "disease_associations": "Colorectal adenocarcinoma",
+    "sources": ["Robbins Basic Pathology"],
+    "verified_by": ""
+  }
+}

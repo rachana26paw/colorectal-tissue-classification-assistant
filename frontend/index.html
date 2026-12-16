@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ColoVision — Colorectal Tissue Classification</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f5f7fa; color: #1a1a1a; line-height: 1.6; }
+    .container { max-width: 1000px; margin: 0 auto; padding: 2rem; }
+    header { background: #0f629b; color: white; padding: 1.5rem; border-radius: 8px; margin-bottom: 2rem; }
+    header h1 { font-size: 1.5rem; }
+    header p { font-size: 0.9rem; opacity: 0.9; margin-top: 0.5rem; }
+    .disclaimer { background: #fef3c7; border: 1px solid #d97706; color: #92400e; padding: 1rem; border-radius: 6px; margin-bottom: 2rem; font-size: 0.85rem; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; }
+    @media (max-width: 768px) { .grid { grid-template-columns: 1fr; } }
+    .card { background: white; border: 1px solid #e2e8f0; border-radius: 8px; padding: 1.5rem; margin-bottom: 1.5rem; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+    .card h2 { font-size: 1.1rem; margin-bottom: 1rem; color: #0f629b; }
+    .form-group { margin-bottom: 1rem; }
+    .form-group label { display: block; margin-bottom: 0.4rem; font-weight: 600; font-size: 0.9rem; }
+    .form-group select, .form-group input[type="file"] { width: 100%; padding: 0.6rem; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.9rem; }
+    button { background: #0f629b; color: white; border: none; padding: 0.7rem 1.5rem; border-radius: 6px; font-size: 0.95rem; font-weight: 600; cursor: pointer; }
+    button:hover { background: #0d4f81; }
+    button:disabled { background: #94a3b8; cursor: not-allowed; }
+    .result { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 1rem; margin-top: 1rem; display: none; }
+    .result h3 { color: #0f629b; margin-bottom: 0.8rem; }
+    .prob-table { width: 100%; border-collapse: collapse; margin-top: 0.8rem; }
+    .prob-table th, .prob-table td { border: 1px solid #e2e8f0; padding: 0.5rem; text-align: left; font-size: 0.85rem; }
+    .prob-table th { background: #f1f5f9; }
+    .badge { display: inline-block; padding: 0.2rem 0.6rem; border-radius: 4px; font-size: 0.75rem; font-weight: 600; }
+    .badge-flagged { background: #fecaca; color: #991b1b; }
+    .badge-ok { background: #d1fae5; color: #065f46; }
+    .knowledge { margin-top: 1rem; padding: 1rem; background: #f0f9ff; border-radius: 6px; }
+    .knowledge h4 { margin-bottom: 0.5rem; color: #0369a1; }
+    .knowledge p { font-size: 0.85rem; margin-bottom: 0.3rem; }
+    .report { margin-top: 1rem; border: 1px solid #e2e8f0; border-radius: 6px; overflow: hidden; }
+    .report pre { padding: 1rem; font-size: 0.8rem; overflow-x: auto; background: #f8fafc; }
+    .models-list { margin-top: 1rem; }
+    .model-item { padding: 0.6rem; border-bottom: 1px solid #f1f5f9; font-size: 0.9rem; }
+    .model-item:last-child { border-bottom: none; }
+    .metrics { font-size: 0.8rem; color: #64748b; }
+    .loading { display: none; text-align: center; padding: 1rem; color: #0f629b; font-weight: 600; }
+    .error { color: #dc2626; background: #fef2f2; padding: 0.8rem; border-radius: 6px; margin-top: 1rem; display: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>ColoVision</h1>
+      <p>Research prototype for colorectal tissue classification — Not a diagnostic tool</p>
+    </header>
+
+    <div class="disclaimer">
+      <strong>Disclaimer:</strong> This is a research and education prototype. It is not a diagnosis. A pathologist must review any finding.
+    </div>
+
+    <div class="grid">
+      <!-- Analyze Panel -->
+      <div>
+        <div class="card">
+          <h2>Analyze Image</h2>
+          <form id="analyzeForm">
+            <div class="form-group">
+              <label for="image">Select H&E colorectal tissue image (png, jpg, tif)</label>
+              <input type="file" id="image" name="image" accept=".png,.jpg,.jpeg,.tif,.tiff" required>
+            </div>
+            <div class="form-group">
+              <label for="modelSelect">Choose Model</label>
+              <select id="modelSelect" name="model_name" required>
+                <option value="">Loading models...</option>
+              </select>
+            </div>
+            <button type="submit">Analyze</button>
+          </form>
+          <div class="loading" id="loading">Analyzing image...</div>
+          <div class="error" id="error"></div>
+        </div>
+
+        <div class="result" id="result">
+          <h2>Results</h2>
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:1rem; margin-bottom:1rem;">
+            <div>
+              <h3 id="predClass"></h3>
+              <p><strong>Confidence:</strong> <span id="confidence"></span></p>
+            </div>
+            <div>
+              <span id="anomalyBadge" class="badge"></span>
+            </div>
+          </div>
+          <table class="prob-table">
+            <thead><tr><th>Class</th><th>Probability</th></tr></thead>
+            <tbody id="probTableBody"></tbody>
+          </table>
+          <div class="knowledge" id="knowledgeCard" style="display:none;">
+            <h4>Tissue Facts</h4>
+            <div id="knowledgeContent"></div>
+          </div>
+          <div class="report">
+            <h3>Report</h3>
+            <pre id="reportText"></pre>
+          </div>
+        </div>
+      </div>
+
+      <!-- Models Panel -->
+      <div>
+        <div class="card">
+          <h2>Available Models</h2>
+          <div class="models-list" id="modelsList"></div>
+        </div>
+      </div>
+    </div>
+
+    <footer style="margin-top:2rem; padding-top:1rem; border-top:1px solid #e2e8f0; font-size:0.8rem; color:#64748b;">
+      ColoVision — Research &amp; Education Prototype &bull; Not for clinical use
+    </footer>
+  </div>
+
+  <script>
+    const API_BASE = 'http://localhost:8000';
+    const modelSelect = document.getElementById('modelSelect');
+    const modelsList = document.getElementById('modelsList');
+    const analyzeForm = document.getElementById('analyzeForm');
+    const loading = document.getElementById('loading');
+    const error = document.getElementById('error');
+    const result = document.getElementById('result');
+
+    // Load models
+    async function loadModels() {
+      try {
+        const res = await fetch(`${API_BASE}/models`);
+        const data = await res.json();
+        modelSelect.innerHTML = '';
+        modelsList.innerHTML = '';
+        data.models.forEach(m => {
+          const opt = document.createElement('option');
+          opt.value = m.name;
+          opt.dataset.version = m.version;
+          opt.dataset.type = m.model_type;
+          opt.textContent = `${m.name} (v${m.version})`;
+          modelSelect.appendChild(opt);
+
+          const item = document.createElement('div');
+          item.className = 'model-item';
+          item.innerHTML = `<strong>${m.name}</strong> v${m.version}<br><span class="metrics">${m.model_type} • Val macro-F1: ${(m.metrics_val?.macro_f1 ?? 0).toFixed(4)}</span>`;
+          modelsList.appendChild(item);
+        });
+      } catch (e) {
+        modelSelect.innerHTML = '<option>Error loading models</option>';
+        console.error(e);
+      }
+    }
+
+    analyzeForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      error.style.display = 'none';
+      result.style.display = 'none';
+      loading.style.display = 'block';
+
+      const formData = new FormData();
+      formData.append('image', document.getElementById('image').files[0]);
+      formData.append('model_name', modelSelect.value);
+      formData.append('model_version', modelSelect.options[modelSelect.selectedIndex].dataset.version);
+
+      try {
+        const res = await fetch(`${API_BASE}/analyze`, { method: 'POST', body: formData });
+        if (!res.ok) throw new Error(`Server error: ${res.status}`);
+        const data = await res.json();
+
+        document.getElementById('predClass').textContent = data.predicted_class;
+        document.getElementById('confidence').textContent = data.confidence.toFixed(4) + ' (' + (data.confidence * 100).toFixed(2) + '%)';
+
+        const anomalyBadge = document.getElementById('anomalyBadge');
+        if (data.anomaly && data.anomaly.available) {
+          anomalyBadge.textContent = data.anomaly.flagged ? 'UNUSUAL PATTERN FLAGGED' : 'No unusual pattern';
+          anomalyBadge.className = 'badge ' + (data.anomaly.flagged ? 'badge-flagged' : 'badge-ok');
+          anomalyBadge.style.display = 'inline-block';
+        } else {
+          anomalyBadge.textContent = 'Anomaly n/a';
+          anomalyBadge.className = 'badge';
+          anomalyBadge.style.display = 'inline-block';
+        }
+
+        const tbody = document.getElementById('probTableBody');
+        tbody.innerHTML = '';
+        Object.entries(data.probabilities).forEach(([cls, prob]) => {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `<td>${cls}</td><td>${(prob * 100).toFixed(2)}%</td>`;
+          tbody.appendChild(tr);
+        });
+
+        const knowledgeCard = document.getElementById('knowledgeCard');
+        const knowledgeContent = document.getElementById('knowledgeContent');
+        if (data.knowledge) {
+          knowledgeContent.innerHTML = `
+            <p><strong>Tissue:</strong> ${data.knowledge.name}</p>
+            <p><strong>Definition:</strong> ${data.knowledge.definition}</p>
+            <p><strong>Main cells:</strong> ${data.knowledge.main_cells}</p>
+            <p><strong>Microscopic appearance:</strong> ${data.knowledge.microscopic_appearance}</p>
+            <p><strong>Function:</strong> ${data.knowledge.function}</p>
+            <p><strong>Relevance to colon:</strong> ${data.knowledge.relevance_to_colon}</p>
+          `;
+          knowledgeCard.style.display = 'block';
+        } else {
+          knowledgeCard.style.display = 'none';
+        }
+
+        document.getElementById('reportText').textContent = data.report;
+        result.style.display = 'block';
+      } catch (err) {
+        error.textContent = err.message;
+        error.style.display = 'block';
+      } finally {
+        loading.style.display = 'none';
+      }
+    });
+
+    loadModels();
+  </script>
+</body>
+</html>

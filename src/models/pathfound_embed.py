@@ -15,17 +15,24 @@ EMBEDDING_SIZE = 384
 IMAGE_SIZE = (224, 224)
 CLASS_NAMES = ("ADI", "BACK", "DEB", "LYM", "MUC", "MUS", "NORM", "STR", "TUM")
 
+# CSV path column names accepted by the preprocessed-data pipeline (Phase 1).
+# The Kaggle Phase 1 notebook writes `rel_path`; older local CSVs used `file_path`.
+PATH_COLUMNS = ("rel_path", "file_path")
+
 
 def read_split(path: Path) -> tuple[list[str], np.ndarray]:
     with path.open("r", newline="", encoding="utf-8") as handle:
         reader = csv.DictReader(handle)
-        if not reader.fieldnames or "file_path" not in reader.fieldnames:
-            raise ValueError(f"{path} must contain a file_path column")
+        if not reader.fieldnames:
+            raise ValueError(f"{path} has no header row")
+        path_col = next((name for name in PATH_COLUMNS if name in reader.fieldnames), None)
+        if path_col is None:
+            raise ValueError(f"{path} must contain one of these path columns: {PATH_COLUMNS}")
         label_column = next((name for name in ("label", "class_index", "class") if name in reader.fieldnames), None)
         if label_column is None:
             raise ValueError(f"{path} must contain a label, class_index, or class column")
         rows = list(reader)
-    paths = [row["file_path"] for row in rows]
+    paths = [row[path_col] for row in rows]
     labels = np.asarray([_label_to_index(row[label_column]) for row in rows], dtype=np.int64)
     if not paths:
         raise ValueError(f"{path} is empty")

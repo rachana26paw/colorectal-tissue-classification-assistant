@@ -1,0 +1,1 @@
+"""ColoVision Streamlit frontend package."""

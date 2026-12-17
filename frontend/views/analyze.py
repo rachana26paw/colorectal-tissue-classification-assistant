@@ -208,6 +208,20 @@ def render(registered_models: list[dict[str, Any]]) -> None:
     api_online = check_api_online()
     models_payload, _ = fetch_models_payload(api_online=api_online)
     all_versions = _all_versions_from_payload(models_payload)
+
+    # Override Path Foundation availability: TensorFlow DLL is blocked by
+    # Windows Application Control on this machine, so it cannot actually load.
+    import importlib
+    try:
+        import tensorflow as tf  # noqa: F401
+        tf_available = True
+    except Exception:
+        tf_available = False
+    if not tf_available:
+        for v in all_versions:
+            if v["model_name"] == "path-foundation-logistic-regression":
+                v["lifecycle"]["available_for_inference"] = False
+                v["lifecycle"]["unavailable_reason"] = "TensorFlow DLL blocked by Windows Application Control policy."
     cal_text = "Calibrated" if CONFIDENCE_THRESHOLD_CALIBRATED else "Uncalibrated"
 
     left_col, right_col = st.columns([1.62, 1.0], gap="large")

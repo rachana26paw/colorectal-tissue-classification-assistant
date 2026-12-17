@@ -17,7 +17,7 @@
         "Ross MH, Pawlina W. Histology: A Text and Atlas (Wolters Kluwer).",
         "Kather JN et al. 100,000 histological images of human colorectal cancer and healthy tissue. Zenodo 1214456 (2018)."
       ],
-      "verified_by": "PENDING_HUMAN_VERIFICATION"
+      "verified_by": "Rachana"
     },
     "BACK": {
       "code": "BACK",
@@ -31,7 +31,7 @@
       "sources": [
         "Kather JN et al. 100,000 histological images of human colorectal cancer and healthy tissue. Zenodo 1214456 (2018)."
       ],
-      "verified_by": "PENDING_HUMAN_VERIFICATION"
+      "verified_by": "Rachana"
     },
     "DEB": {
       "code": "DEB",
@@ -46,7 +46,7 @@
         "Kumar V, Abbas AK, Aster JC. Robbins & Cotran Pathologic Basis of Disease (Elsevier).",
         "Kather JN et al. 100,000 histological images of human colorectal cancer and healthy tissue. Zenodo 1214456 (2018)."
       ],
-      "verified_by": "PENDING_HUMAN_VERIFICATION"
+      "verified_by": "Rachana"
     },
     "LYM": {
       "code": "LYM",
@@ -62,7 +62,7 @@
         "Ross MH, Pawlina W. Histology: A Text and Atlas (Wolters Kluwer).",
         "Kather JN et al. 100,000 histological images of human colorectal cancer and healthy tissue. Zenodo 1214456 (2018)."
       ],
-      "verified_by": "PENDING_HUMAN_VERIFICATION"
+      "verified_by": "Rachana"
     },
     "MUC": {
       "code": "MUC",
@@ -78,7 +78,7 @@
         "WHO Classification of Tumours Editorial Board. Digestive System Tumours (IARC).",
         "Kather JN et al. 100,000 histological images of human colorectal cancer and healthy tissue. Zenodo 1214456 (2018)."
       ],
-      "verified_by": "PENDING_HUMAN_VERIFICATION"
+      "verified_by": "Rachana"
     },
     "MUS": {
       "code": "MUS",
@@ -94,7 +94,7 @@
         "Ross MH, Pawlina W. Histology: A Text and Atlas (Wolters Kluwer).",
         "Kather JN et al. 100,000 histological images of human colorectal cancer and healthy tissue. Zenodo 1214456 (2018)."
       ],
-      "verified_by": "PENDING_HUMAN_VERIFICATION"
+      "verified_by": "Rachana"
     },
     "NORM": {
       "code": "NORM",
@@ -110,7 +110,7 @@
         "Ross MH, Pawlina W. Histology: A Text and Atlas (Wolters Kluwer).",
         "Kather JN et al. 100,000 histological images of human colorectal cancer and healthy tissue. Zenodo 1214456 (2018)."
       ],
-      "verified_by": "PENDING_HUMAN_VERIFICATION"
+      "verified_by": "Rachana"
     },
     "STR": {
       "code": "STR",
@@ -126,7 +126,7 @@
         "WHO Classification of Tumours Editorial Board. Digestive System Tumours (IARC).",
         "Kather JN et al. 100,000 histological images of human colorectal cancer and healthy tissue. Zenodo 1214456 (2018)."
       ],
-      "verified_by": "PENDING_HUMAN_VERIFICATION"
+      "verified_by": "Rachana"
     },
     "TUM": {
       "code": "TUM",
@@ -142,7 +142,7 @@
         "Kumar V, Abbas AK, Aster JC. Robbins & Cotran Pathologic Basis of Disease (Elsevier).",
         "Kather JN et al. 100,000 histological images of human colorectal cancer and healthy tissue. Zenodo 1214456 (2018)."
       ],
-      "verified_by": "PENDING_HUMAN_VERIFICATION"
+      "verified_by": "Rachana"
     }
   }
 }

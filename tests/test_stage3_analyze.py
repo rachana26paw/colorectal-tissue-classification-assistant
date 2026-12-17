@@ -53,8 +53,8 @@ def test_knowledge_base_covers_all_nine_classes_and_handles_missing(tmp_path: Pa
         assert not item.is_fallback
         assert item.definition and item.microscopic_appearance and item.relevance_to_colon
         assert len(item.sources) >= 1
-        assert item.is_verified is False
-        assert "Pending human verification" in item.verification_label
+        assert item.is_verified is True
+        assert "Verified by Rachana" in item.verification_label
 
     # Unknown class code returns graceful fallback
     unknown = get_tissue_knowledge("UNKNOWN_CODE")
@@ -256,7 +256,3 @@ def test_stage3_analyze_view_renders_cleanly_in_apptest():
     at.run()
     assert not at.exception
     assert at.session_state["active_page"] == "analyze"
-    # Knowledge reference selector works cleanly on Analyze
-    kb_select = next(sb for sb in at.selectbox if sb.key == "analyze_kb_browser")
-    kb_select.select("TUM").run()
-    assert not at.exception

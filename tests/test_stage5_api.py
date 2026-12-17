@@ -105,7 +105,7 @@ def test_health_models_and_knowledge_endpoints_with_empty_registry(tmp_path: Pat
         k_res = client.get(f"/knowledge/{code}")
         assert k_res.status_code == 200
         assert k_res.json()["code"] == code
-        assert k_res.json()["is_verified"] is False
+        assert k_res.json()["is_verified"] is True
 
     assert client.get("/knowledge/NOT_A_CLASS").status_code == 404
 

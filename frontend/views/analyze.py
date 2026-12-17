@@ -227,21 +227,13 @@ def render(registered_models: list[dict[str, Any]]) -> None:
                 """
             )
 
-            if all_versions:
-                labels = [
-                    f"{v['model_name']} ({v['version']})"
-                    + ("" if v["lifecycle"]["available_for_inference"] else " · Unavailable")
-                    for v in all_versions
-                ]
+            available_versions = [v for v in all_versions if v["lifecycle"]["available_for_inference"]]
+            if available_versions:
+                labels = [f"{v['model_name']} ({v['version']})" for v in available_versions]
                 chosen_label = st.selectbox("Model", options=labels, key="analyze_model_select")
-                chosen_ver = all_versions[labels.index(chosen_label)]
+                chosen_ver = available_versions[labels.index(chosen_label)]
                 selected_model_name = chosen_ver["model_name"]
                 selected_model_version = chosen_ver["version"]
-                if not chosen_ver["lifecycle"]["available_for_inference"] and chosen_ver["lifecycle"].get("unavailable_reason"):
-                    render_html(
-                        f'<div style="font-size:11.5px;color:#FBBF24;margin:-4px 0 8px 0;">'
-                        f'{html.escape(str(chosen_ver["lifecycle"]["unavailable_reason"]))}</div>'
-                    )
             else:
                 st.selectbox(
                     "Model",
@@ -454,34 +446,10 @@ def render(registered_models: list[dict[str, Any]]) -> None:
                     config={"displayModeBar": False},
                 )
 
-        render_html('<div class="cv-spacer-sm"></div>')
         kb_payload = result.report.get("knowledge") if result else None
         if kb_payload and not kb_payload.get("is_fallback"):
             matched_entry = fetch_knowledge_entry(str(kb_payload["code"]), api_online=api_online)
             _render_knowledge_card(matched_entry, context_label="Matched Class Reference")
-        else:
-            with st.container(border=True):
-                render_html(
-                    f"""
-                    <div class="cv-panel-head" style="margin-bottom:6px;">
-                        <div class="cv-panel-title">
-                            {icon_img("file_text", size=15, color="#14B8A6")}
-                            <span>Tissue Reference Library (9 Classes)</span>
-                        </div>
-                        {status_pill_html("Reference Only · Not a Prediction", tone="muted")}
-                    </div>
-                    """
-                )
-                chosen_code = st.selectbox(
-                    "Inspect curated histology reference",
-                    options=list(CLASS_NAMES),
-                    index=6,
-                    key="analyze_kb_browser",
-                    label_visibility="collapsed",
-                )
-                entry = fetch_knowledge_entry(chosen_code, api_online=api_online)
-            render_html('<div class="cv-spacer-sm"></div>')
-            _render_knowledge_card(entry, context_label="Reference Lookup")
 
     with right_col:
         render_html('<div class="cv-spacer-sm"></div>')

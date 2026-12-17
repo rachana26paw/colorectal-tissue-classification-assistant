@@ -4,6 +4,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from dotenv import load_dotenv
+
+load_dotenv()
+
 APP_NAME = "ColoVision"
 APP_TAGLINE = "Colorectal Histopathology Analysis"
 

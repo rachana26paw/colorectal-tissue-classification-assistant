@@ -17,7 +17,7 @@ IMAGENET_STD = (0.229, 0.224, 0.225)
 
 # CSV path column names accepted by the preprocessed-data pipeline (Phase 1).
 # The Kaggle Phase 1 notebook writes `rel_path`; older local CSVs used `file_path`.
-PATH_COLUMNS = ("rel_path", "file_path")
+PATH_COLUMNS = ("rel_path", "file_path", "path")
 
 
 @dataclass(frozen=True)
@@ -136,9 +136,15 @@ class ColorectalHistologyDataset(Dataset):
         return len(self.examples)
 
     def image_path(self, example: ImageExample) -> Path:
-        path = (self.dataset_root / example.file_path).resolve()
-        if not path.is_relative_to(self.dataset_root):
-            raise ValueError(f"Image path escapes dataset root: {example.file_path}")
+        candidate = Path(example.file_path)
+        if candidate.is_absolute():
+            path = candidate.resolve()
+        else:
+            path = (self.dataset_root / candidate).resolve()
+            if not path.is_relative_to(self.dataset_root):
+                raise ValueError(f"Image path escapes dataset root: {example.file_path}")
+        if not path.is_file():
+            raise FileNotFoundError(f"Image not found: {path}")
         return path
 
     def __getitem__(self, index: int) -> tuple[torch.Tensor, int]:

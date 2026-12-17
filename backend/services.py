@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import importlib.util
+import platform
 from io import BytesIO
 from pathlib import Path
 from typing import Any
@@ -117,7 +118,7 @@ def _check_tf_worker_available(settings: BackendSettings) -> bool:
                 return 200 <= int(resp.status) < 300
         except Exception:
             return False
-    return importlib.util.find_spec("tensorflow") is not None
+    return importlib.util.find_spec("tensorflow") is not None and platform.system() != "Windows"
 
 
 def _version_to_schema(ver: ModelVersionDetails) -> ModelVersionSchema:

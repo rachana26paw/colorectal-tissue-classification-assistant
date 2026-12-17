@@ -212,11 +212,8 @@ def render(registered_models: list[dict[str, Any]]) -> None:
     # Override Path Foundation availability: TensorFlow DLL is blocked by
     # Windows Application Control on this machine, so it cannot actually load.
     import importlib
-    try:
-        import tensorflow as tf  # noqa: F401
-        tf_available = True
-    except Exception:
-        tf_available = False
+    import platform
+    tf_available = importlib.util.find_spec("tensorflow") is not None and platform.system() != "Windows"
     if not tf_available:
         for v in all_versions:
             if v["model_name"] == "path-foundation-logistic-regression":

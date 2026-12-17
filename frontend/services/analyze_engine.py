@@ -330,12 +330,12 @@ def inspect_registered_models(
     train_emb_path = emb_dir / "train.npz"
     similar_path = train_emb_path if train_emb_path.is_file() else None
 
-    has_tf = False
-    try:
-        import tensorflow as tf  # noqa: F401
-        has_tf = True
-    except Exception:
-        has_tf = False
+    # Check TensorFlow availability without importing it: importing TF hangs
+    # on this machine because Windows Application Control blocks the DLL.
+    # find_spec only checks if the package is importable on disk, not whether
+    # the DLL actually loads.
+    import platform
+    has_tf = importlib.util.find_spec("tensorflow") is not None and platform.system() != "Windows"
     has_hf = importlib.util.find_spec("huggingface_hub") is not None
     has_hf_token = bool(os.environ.get("HF_TOKEN"))
 

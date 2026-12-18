@@ -26,6 +26,7 @@ from frontend.config import (
     TISSUE_CLASSES,
 )
 from src.knowledge.loader import CLASS_NAMES, TissueKnowledgeEntry, get_tissue_knowledge
+from src.anomaly.detector import ClassConditionalKNN
 from src.registry.model_registry import DEFAULT_REGISTRY_ROOT, list_models, load_model
 from src.report.generator import render_markdown_report
 from src.report.templates import (
@@ -404,6 +405,66 @@ def _build_cnn_transform(preprocess: dict[str, Any]):
     return build_eval_transform(size=size, mean=mean, std=std)
 
 
+def _extract_cnn_features(
+    model: Any, input_tensor: Any, device: str
+) -> np.ndarray:
+    """Extract penultimate-layer features from a CNN model for anomaly scoring.
+
+    For CustomCNN: output of AdaptiveAvgPool2d after final_conv (256-d).
+    For ConvNeXt-Tiny: output of model.avgpool before classifier (768-d).
+    """
+    model.eval()
+    model.to(device)
+
+    with torch.inference_mode():
+        # CustomCNN path
+        if hasattr(model, "features") and hasattr(model, "pool"):
+            x = input_tensor
+            for block in model.features:
+                x = block(x)
+            x = torch.relu(model.final_conv(x))
+            x = model.pool(x)
+            feat = torch.flatten(x, 1)
+        # ConvNeXt-Tiny path
+        elif hasattr(model, "features") and hasattr(model, "classifier"):
+            x = model.features(input_tensor)
+            if hasattr(model, "avgpool"):
+                x = model.avgpool(x)
+            feat = torch.flatten(x, 1)
+        else:
+            raise ValueError(f"Unknown CNN architecture: {type(model).__name__}")
+
+    return feat.cpu().numpy().astype(np.float32)
+
+
+def _load_cnn_anomaly_detector(
+    model_name: str, version: str, registry_root: str | Path
+) -> tuple[ClassConditionalKNN | None, dict[str, float] | None]:
+    """Load a CNN anomaly detector and thresholds if artefacts exist."""
+    from src.registry.model_registry import model_version_dir
+
+    version_dir = Path(registry_root) / model_name / version
+    detector_path = version_dir / "anomaly" / "detector.npz"
+    thresholds_path = version_dir / "anomaly" / "thresholds.json"
+
+    if not detector_path.is_file() or not thresholds_path.is_file():
+        return None, None
+
+    try:
+        import json
+
+        detector = ClassConditionalKNN.load(detector_path)
+        thresholds = json.loads(thresholds_path.read_text(encoding="utf-8"))
+        # thresholds keys are class names; convert to class indices
+        index_thresholds: dict[int, float] = {}
+        for code, value in thresholds.items():
+            if code in CLASS_NAMES:
+                index_thresholds[CLASS_NAMES.index(code)] = float(value)
+        return detector, index_thresholds
+    except Exception:
+        return None, None
+
+
 def _blend_heatmap(image: Image.Image, heatmap: np.ndarray, alpha: float = 0.45) -> Image.Image:
     """Overlay a normalized [0, 1] heatmap onto an RGB PIL image using matplotlib colormap."""
     import matplotlib
@@ -516,7 +577,7 @@ def run_analyze_pipeline(
     knowledge_entry: TissueKnowledgeEntry | None = None
 
     gradcam_note = "Unavailable (requires a registered CNN model)."
-    anomaly_note = "Unavailable (requires Path Foundation embeddings and calibrated anomaly detector)."
+    anomaly_note = "Unavailable — no calibrated anomaly detector available for this model."
     similar_note = "Unavailable (requires Path Foundation embeddings and training reference archive)."
     unusual_summary = UnusualPatternSummary()
 
@@ -607,14 +668,82 @@ def run_analyze_pipeline(
                     gradcam_note = "Grad-CAM applies only to supported CNN architectures."
 
                 similar_note = "Similar training patches apply to Path Foundation embedding models."
-                anomaly_note = (
-                    "Unavailable — unusual-pattern scoring requires Path Foundation embeddings "
-                    "and a calibrated k-NN detector (detector.npz + thresholds.json)."
+                # CNN anomaly detection: load detector + thresholds if artefacts exist
+                detector, index_thresholds = _load_cnn_anomaly_detector(
+                    selected_model.model_name,
+                    selected_model.version,
+                    registry_root,
                 )
-                unusual_summary = UnusualPatternSummary(
-                    status="unavailable",
-                    unavailable_reason=anomaly_note,
-                )
+                if detector is not None and index_thresholds is not None:
+                    # Score whole image
+                    whole_feat = _extract_cnn_features(loaded, whole_tensor, device)
+                    whole_pred = np.asarray([top_index], dtype=np.int64)
+                    whole_scores = detector.score(whole_feat, whole_pred)
+                    whole_threshold = index_thresholds.get(top_index, 0.0)
+                    whole_flagged = bool(whole_scores[0] > whole_threshold)
+
+                    # Score patch grid tiles if present
+                    patch_anomalies: list[tuple[int, float, bool]] = []
+                    if (
+                        patch_grid.analysis_mode == "whole_image_and_patch_grid"
+                        and patch_grid.tiles
+                    ):
+                        patch_tensors = torch.stack(
+                            [transform(tile.image) for tile in patch_grid.tiles]
+                        ).to(device)
+                        patch_feats = _extract_cnn_features(loaded, patch_tensors, device)
+                        patch_preds = model_preds_tile = None
+                        # Predict patch classes
+                        with torch.inference_mode():
+                            patch_logits = loaded(patch_tensors)
+                            patch_preds = torch.argmax(patch_logits, dim=1).cpu().numpy()
+                        patch_scores = detector.score(patch_feats, patch_preds)
+                        for tile, score, pred_idx in zip(
+                            patch_grid.tiles, patch_scores, patch_preds
+                        ):
+                            thr = index_thresholds.get(int(pred_idx), 0.0)
+                            patch_anomalies.append(
+                                (tile.index, float(score), bool(score > thr))
+                            )
+                        flagged_patch_count = sum(1 for _, _, f in patch_anomalies if f)
+                    else:
+                        flagged_patch_count = int(whole_flagged)
+
+                    anomaly_score = float(whole_scores[0])
+                    anomaly_flagged = whole_flagged
+                    anomaly_status = "available"
+                    anomaly_note = (
+                        f"CNN k-NN anomaly score: {anomaly_score:.4f} "
+                        f"(threshold: {whole_threshold:.4f}). "
+                        f"{'Unusual pattern flagged.' if anomaly_flagged else 'Within threshold.'}"
+                        + (
+                            f" {flagged_patch_count} patch(es) flagged in grid."
+                            if flagged_patch_count
+                            else ""
+                        )
+                    )
+                    unusual_summary = UnusualPatternSummary(
+                        status=anomaly_status,
+                        score=anomaly_score,
+                        threshold=whole_threshold,
+                        is_flagged=anomaly_flagged,
+                        flagged_patch_count=flagged_patch_count,
+                        total_patches=(
+                            len(patch_grid.tiles)
+                            if patch_grid.analysis_mode == "whole_image_and_patch_grid"
+                            else 1
+                        ),
+                    )
+                else:
+                    anomaly_note = (
+                        "Unavailable — unusual-pattern scoring requires a calibrated "
+                        "k-NN detector (detector.npz + thresholds.json) in the model's "
+                        "anomaly/ folder."
+                    )
+                    unusual_summary = UnusualPatternSummary(
+                        status="unavailable",
+                        unavailable_reason=anomaly_note,
+                    )
                 if assessment_status == "assessed":
                     knowledge_entry = get_tissue_knowledge(predicted_code, path=knowledge_path)
             else:

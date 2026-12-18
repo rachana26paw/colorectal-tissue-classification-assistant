@@ -1,0 +1,28 @@
+{
+  "splits": {
+    "test": 7180
+  },
+  "pairwise_overlap": {},
+  "patient_leakage": {},
+  "slide_leakage": {},
+  "within_split_analysis": {
+    "test": {
+      "total_samples": 7180,
+      "unique_patients": 7180,
+      "unique_slides": 7180,
+      "patients_with_multiple_patches": 0,
+      "max_patches_per_patient": 1,
+      "top_patients": [],
+      "samples_per_patient_distribution": {
+        "1": 7180
+      }
+    }
+  },
+  "summary": {
+    "total_split_pairs_checked": 0,
+    "total_patient_leakage": 0,
+    "total_slide_leakage": 0,
+    "leakage_detected": false,
+    "note": "Only one split available; pairwise overlap check not possible."
+  }
+}

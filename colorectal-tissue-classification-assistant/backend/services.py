@@ -118,7 +118,7 @@ def _check_tf_worker_available(settings: BackendSettings) -> bool:
                 return 200 <= int(resp.status) < 300
         except Exception:
             return False
-    return importlib.util.find_spec("tensorflow") is not None and platform.system() != "Windows"
+    return importlib.util.find_spec("tensorflow") is not None
 
 
 def _version_to_schema(ver: ModelVersionDetails) -> ModelVersionSchema:

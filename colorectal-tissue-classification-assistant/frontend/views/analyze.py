@@ -209,11 +209,10 @@ def render(registered_models: list[dict[str, Any]]) -> None:
     models_payload, _ = fetch_models_payload(api_online=api_online)
     all_versions = _all_versions_from_payload(models_payload)
 
-    # Override Path Foundation availability: TensorFlow DLL is blocked by
-    # Windows Application Control on this machine, so it cannot actually load.
+    # Override Path Foundation availability: TensorFlow may be blocked by
+    # Windows Application Control on this machine, so we check at runtime.
     import importlib
-    import platform
-    tf_available = importlib.util.find_spec("tensorflow") is not None and platform.system() != "Windows"
+    tf_available = importlib.util.find_spec("tensorflow") is not None
     if not tf_available:
         for v in all_versions:
             if v["model_name"] == "path-foundation-logistic-regression":

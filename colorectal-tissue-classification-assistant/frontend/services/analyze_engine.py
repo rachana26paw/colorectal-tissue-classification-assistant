@@ -335,7 +335,7 @@ def inspect_registered_models(
     # find_spec only checks if the package is importable on disk, not whether
     # the DLL actually loads.
     import platform
-    has_tf = importlib.util.find_spec("tensorflow") is not None and platform.system() != "Windows"
+    has_tf = importlib.util.find_spec("tensorflow") is not None
     has_hf = importlib.util.find_spec("huggingface_hub") is not None
     has_hf_token = bool(os.environ.get("HF_TOKEN"))
 

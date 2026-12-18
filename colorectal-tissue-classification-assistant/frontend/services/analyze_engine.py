@@ -571,6 +571,7 @@ def run_analyze_pipeline(
     gradcam_image: Image.Image | None = None
     anomaly_heatmap_image: Image.Image | None = None
     patch_predictions: list[PatchPrediction] = []
+    patch_anomalies: list[tuple[int, float, bool]] = []
     predicted_code: str | None = None
     predicted_name: str | None = None
     confidence: float | None = None

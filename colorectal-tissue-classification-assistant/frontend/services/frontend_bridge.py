@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 from PIL import Image
@@ -13,6 +15,7 @@ from frontend.services.analyze_engine import (
     run_analyze_pipeline,
     validate_uploaded_image,
 )
+from src.registry.model_registry import DEFAULT_REGISTRY_ROOT
 from frontend.services.api_client import (
     ApiClientError,
     ColoVisionApiClient,
@@ -52,6 +55,7 @@ class UiAnalyzeResult:
     patch_grid_image: Image.Image | None
     gradcam_image: Image.Image | None
     anomaly_heatmap_image: Image.Image | None
+    patch_anomalies: tuple[tuple[int, float, bool], ...] = ()
     saved_run_id: str | None = None
     saved_created: bool | None = None
     via_api: bool = False
@@ -144,6 +148,9 @@ def submit_analyze(
     client: ColoVisionApiClient | None = None,
 ) -> tuple[UiAnalyzeResult | None, str | None]:
     """Run analysis through FastAPI POST /analyze when online, else local Stage 3 engine."""
+    registry_root = Path(
+        os.environ.get("COLOVISION_REGISTRY_ROOT", str(DEFAULT_REGISTRY_ROOT))
+    )
     if api_online:
         try:
             api = client or get_api_client()
@@ -171,6 +178,10 @@ def submit_analyze(
                     patch_grid_image=decode_png_b64(visuals.get("patch_grid_png_b64")),
                     gradcam_image=decode_png_b64(visuals.get("gradcam_png_b64")),
                     anomaly_heatmap_image=decode_png_b64(visuals.get("anomaly_heatmap_png_b64")),
+                    patch_anomalies=tuple(
+                        (a["index"], a["score"], a["flagged"])
+                        for a in res.get("patch_anomalies", [])
+                    ),
                     saved_run_id=res.get("saved_run_id"),
                     saved_created=res.get("saved_created"),
                     via_api=True,
@@ -186,7 +197,7 @@ def submit_analyze(
     if err or specimen is None:
         return None, err or "Image validation failed."
 
-    caps = inspect_registered_models()
+    caps = inspect_registered_models(registry_root=registry_root)
     selected = None
     if model_name:
         for cap in caps:
@@ -201,6 +212,7 @@ def submit_analyze(
         specimen,
         selected,
         confidence_threshold=confidence_threshold,
+        registry_root=registry_root,
         is_demo_preview=demo_mode,
     )
     saved_id: str | None = None
@@ -229,6 +241,7 @@ def submit_analyze(
             patch_grid_image=outcome.patch_grid.overlay_image,
             gradcam_image=outcome.gradcam_image,
             anomaly_heatmap_image=outcome.anomaly_heatmap_image,
+            patch_anomalies=outcome.patch_anomalies,
             saved_run_id=saved_id,
             saved_created=saved_created,
             via_api=False,
@@ -269,7 +282,7 @@ def submit_compare(
     if err or specimen is None:
         return None, err or "Image validation failed."
 
-    caps = inspect_registered_models()
+    caps = inspect_registered_models(registry_root=registry_root)
     chosen = []
     for token in model_ids:
         name, _, ver = token.partition("/")

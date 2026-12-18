@@ -13,7 +13,12 @@ from typing import Any
 
 _NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_REGISTRY_ROOT = PROJECT_ROOT / "experiments" / "models"
+_DEFAULT_PROJECT_MODELS = PROJECT_ROOT / "experiments" / "models"
+_FALLBACK_MODELS = PROJECT_ROOT.parent / "experiments" / "models"
+if _DEFAULT_PROJECT_MODELS.is_dir():
+    DEFAULT_REGISTRY_ROOT = _DEFAULT_PROJECT_MODELS
+else:
+    DEFAULT_REGISTRY_ROOT = _FALLBACK_MODELS
 
 
 def _validate_component(value: str, kind: str) -> str:

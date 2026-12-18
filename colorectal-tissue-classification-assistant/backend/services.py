@@ -359,6 +359,10 @@ def execute_analyze(
             gradcam_png_b64=_encode_png_b64(outcome.gradcam_image),
             anomaly_heatmap_png_b64=_encode_png_b64(outcome.anomaly_heatmap_image),
         ),
+        patch_anomalies=[
+            {"index": idx, "score": score, "flagged": flagged}
+            for idx, score, flagged in outcome.patch_anomalies
+        ],
         saved_run_id=saved_run_id,
         saved_created=saved_created,
     )

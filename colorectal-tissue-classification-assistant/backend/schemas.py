@@ -108,6 +108,7 @@ class AnalyzeResponse(BaseModel):
     viewer_modes_available: dict[str, bool]
     viewer_mode_notes: dict[str, str]
     patch_predictions: list[PatchPredictionSchema] = Field(default_factory=list)
+    patch_anomalies: list[dict[str, Any]] = Field(default_factory=list)
     visuals: VisualImagesBase64
     saved_run_id: str | None = None
     saved_created: bool | None = None

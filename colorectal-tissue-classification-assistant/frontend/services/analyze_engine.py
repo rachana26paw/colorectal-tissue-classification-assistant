@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+import torch
 from PIL import Image, ImageDraw
 
 from frontend.config import (
@@ -117,6 +118,7 @@ class AnalyzeOutcome:
     gradcam_image: Image.Image | None = None
     anomaly_heatmap_image: Image.Image | None = None
     patch_predictions: tuple[PatchPrediction, ...] = ()
+    patch_anomalies: tuple[tuple[int, float, bool], ...] = ()
     similar_patch_images: tuple[tuple[str, Image.Image], ...] = ()
     viewer_modes_available: dict[str, bool] = field(default_factory=dict)
     viewer_mode_notes: dict[str, str] = field(default_factory=dict)
@@ -734,6 +736,22 @@ def run_analyze_pipeline(
                             else 1
                         ),
                     )
+                    # Generate anomaly heatmap from per-patch scores
+                    if patch_grid.tiles:
+                        img_arr = np.asarray(specimen.image_rgb, dtype=np.float32)
+                        heatmap = np.zeros((img_arr.shape[0], img_arr.shape[1]), dtype=np.float32)
+                        score_by_index = {idx: score for idx, score, _ in patch_anomalies}
+                        if patch_grid.analysis_mode == "whole_image_and_patch_grid":
+                            for tile in patch_grid.tiles:
+                                score = score_by_index.get(tile.index, 0.0)
+                                left, top, right, bottom = tile.box
+                                heatmap[top:bottom, left:right] = score
+                        else:
+                            # single_patch_224 or resized_small_image: whole-image score
+                            heatmap[:] = float(anomaly_score)
+                        if heatmap.max() > 0:
+                            heatmap = heatmap / heatmap.max()
+                        anomaly_heatmap_image = _blend_heatmap(specimen.image_rgb, heatmap)
                 else:
                     anomaly_note = (
                         "Unavailable — unusual-pattern scoring requires a calibrated "
@@ -822,6 +840,7 @@ def run_analyze_pipeline(
         gradcam_image=gradcam_image,
         anomaly_heatmap_image=anomaly_heatmap_image,
         patch_predictions=tuple(patch_predictions),
+        patch_anomalies=tuple(patch_anomalies),
         viewer_modes_available=viewer_modes_available,
         viewer_mode_notes=viewer_mode_notes,
     )

@@ -1,0 +1,11 @@
+fastapi
+uvicorn
+python-multipart
+pillow
+numpy
+torch
+torchvision
+scikit-learn
+joblib
+python-jose[cryptography]
+passlib[bcrypt]

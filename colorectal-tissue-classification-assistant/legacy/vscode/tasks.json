@@ -1,0 +1,32 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Phase 1: Run data pipeline",
+      "type": "shell",
+      "command": "d:\\PROJECTS\\HICCTS\\.venv\\Scripts\\python.exe",
+      "args": [
+        "src\\data\\phase1.py"
+      ],
+      "options": {
+        "cwd": "d:\\PROJECTS\\HICCTS"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Phase 1: Run tests",
+      "type": "shell",
+      "command": "d:\\PROJECTS\\HICCTS\\.venv\\Scripts\\python.exe",
+      "args": [
+        "-m",
+        "pytest",
+        "tests\\test_phase1.py",
+        "-q"
+      ],
+      "options": {
+        "cwd": "d:\\PROJECTS\\HICCTS"
+      },
+      "problemMatcher": []
+    }
+  ]
+}

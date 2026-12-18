@@ -1,0 +1,1 @@
+"""ColoVision page views."""

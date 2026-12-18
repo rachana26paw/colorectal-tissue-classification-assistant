@@ -1,0 +1,148 @@
+{
+  "schema_version": "1.0",
+  "dataset_taxonomy": "NCT-CRC-HE-100K / CRC-VAL-HE-7K (9 fixed colorectal H&E tissue classes)",
+  "notice": "Drafted from standard histology references for research and educational use only. Human team verification is required before updating verified_by.",
+  "classes": {
+    "ADI": {
+      "code": "ADI",
+      "name": "Adipose tissue",
+      "definition": "Connective tissue composed predominantly of mature adipocytes storing neutral lipids; represents a normal histological tissue category rather than a disease.",
+      "main_cells": "Unilocular mature adipocytes with thin peripheral cytoplasm and flattened nuclei, accompanied by sparse capillaries and fibroblasts.",
+      "microscopic_appearance": "Large, optically clear round-to-polygonal vacuoles in routine H&E processing (where lipids dissolve during dehydration) bounded by thin eosinophilic cell membranes.",
+      "function": "Energy storage, mechanical cushioning, thermal insulation, and endocrine signaling.",
+      "relevance_to_colon": "Present physiologically in the pericolic mesentery, serosal submesothelial layer, and variably within the colonic submucosa.",
+      "disease_associations": "Normal adipose tissue is not a disease category; in surgical colorectal specimens, tumor extension into pericolic adipose tissue is evaluated separately by pathologists during staging.",
+      "sources": [
+        "Mescher AL. Junqueira's Basic Histology: Text and Atlas (McGraw-Hill).",
+        "Ross MH, Pawlina W. Histology: A Text and Atlas (Wolters Kluwer).",
+        "Kather JN et al. 100,000 histological images of human colorectal cancer and healthy tissue. Zenodo 1214456 (2018)."
+      ],
+      "verified_by": "Rachana"
+    },
+    "BACK": {
+      "code": "BACK",
+      "name": "Background (no tissue)",
+      "definition": "Empty glass slide area or mounting-medium background containing no evaluable histological tissue; triggers an 'Unable to assess' output rather than a tissue call.",
+      "main_cells": "None (acellular slide background).",
+      "microscopic_appearance": "Uniform bright white or pale grey field with very low texture variance and absence of hematoxylin- or eosin-stained cellular structures.",
+      "function": "Not applicable (non-biological slide region).",
+      "relevance_to_colon": "Occurs around tissue edges, luminal spaces, and retraction clefts in digitized whole-slide images.",
+      "disease_associations": "None; background regions carry no histological or diagnostic information.",
+      "sources": [
+        "Kather JN et al. 100,000 histological images of human colorectal cancer and healthy tissue. Zenodo 1214456 (2018)."
+      ],
+      "verified_by": "Rachana"
+    },
+    "DEB": {
+      "code": "DEB",
+      "name": "Debris",
+      "definition": "Acellular or degenerating luminal and necrotic material consisting of cellular fragments, fibrin, and amorphous exudate; a histological finding, not a standalone diagnosis.",
+      "main_cells": "Fragmented karyorrhectic nuclear debris, degenerating neutrophils, and occasional sloughed epithelial cells.",
+      "microscopic_appearance": "Granular, amorphous eosinophilic material intermixed with scattered basophilic nuclear fragments and irregular texture without organized glandular architecture.",
+      "function": "Not a functional tissue layer; represents breakdown products or luminal contents.",
+      "relevance_to_colon": "Found in the colonic lumen, ulcerated mucosal surfaces, or areas of tissue breakdown within resected colorectal specimens.",
+      "disease_associations": "Debris is non-specific and can appear in ulceration, inflammation, ischemia, or necrotic areas of neoplasms; context requires full-slide review by a pathologist.",
+      "sources": [
+        "Kumar V, Abbas AK, Aster JC. Robbins & Cotran Pathologic Basis of Disease (Elsevier).",
+        "Kather JN et al. 100,000 histological images of human colorectal cancer and healthy tissue. Zenodo 1214456 (2018)."
+      ],
+      "verified_by": "Rachana"
+    },
+    "LYM": {
+      "code": "LYM",
+      "name": "Lymphocytes",
+      "definition": "Aggregates or dense infiltrates of mononuclear immune cells (lymphocytes) within colorectal wall compartments; represents an immune cell category, not a specific disease.",
+      "main_cells": "Mature small lymphocytes with occasional plasma cells and macrophages within lymphoid aggregates or lamina propria.",
+      "microscopic_appearance": "Tightly packed small, round, intensely basophilic (dark purple) nuclei with minimal visible cytoplasm in H&E staining.",
+      "function": "Adaptive immune surveillance and mucosal immunity within gut-associated lymphoid tissue (GALT).",
+      "relevance_to_colon": "Normally present in the colonic lamina propria and submucosal lymphoid follicles, as well as in host immune infiltrates.",
+      "disease_associations": "Dense lymphocytic populations occur both in normal gut-associated lymphoid tissue and in reactive inflammatory or peritumoral immune responses; interpretation depends on broader tissue architecture.",
+      "sources": [
+        "Mescher AL. Junqueira's Basic Histology: Text and Atlas (McGraw-Hill).",
+        "Ross MH, Pawlina W. Histology: A Text and Atlas (Wolters Kluwer).",
+        "Kather JN et al. 100,000 histological images of human colorectal cancer and healthy tissue. Zenodo 1214456 (2018)."
+      ],
+      "verified_by": "Rachana"
+    },
+    "MUC": {
+      "code": "MUC",
+      "name": "Mucus",
+      "definition": "Extracellular mucin secretions produced by colonic goblet cells; a histological substance category rather than a standalone disease.",
+      "main_cells": "Predominantly acellular extracellular mucin, sometimes bordered by mucin-producing goblet or epithelial cells.",
+      "microscopic_appearance": "Pale blue-grey to faint pink wispy, stringy, or fibrillar extracellular pools with sparse nuclei in routine H&E sections.",
+      "function": "Lubricates the colonic lumen and forms a protective biochemical barrier over the mucosal epithelium.",
+      "relevance_to_colon": "Abundantly secreted by normal colonic crypt goblet cells onto the mucosal surface and within crypt lumina.",
+      "disease_associations": "Extracellular mucin is physiological on the colonic surface and can also accumulate prominently in mucinous epithelial lesions; distinction requires full histological evaluation by a pathologist.",
+      "sources": [
+        "Mescher AL. Junqueira's Basic Histology: Text and Atlas (McGraw-Hill).",
+        "WHO Classification of Tumours Editorial Board. Digestive System Tumours (IARC).",
+        "Kather JN et al. 100,000 histological images of human colorectal cancer and healthy tissue. Zenodo 1214456 (2018)."
+      ],
+      "verified_by": "Rachana"
+    },
+    "MUS": {
+      "code": "MUS",
+      "name": "Smooth muscle",
+      "definition": "Involuntary non-striated muscular tissue forming the muscularis mucosae and muscularis propria of the colorectal wall; a normal structural tissue category.",
+      "main_cells": "Elongated spindle-shaped smooth muscle cells (myocytes) with centrally placed cigar-shaped nuclei.",
+      "microscopic_appearance": "Compact eosinophilic (pink) fascicles and bundles oriented longitudinally or in cross-section, with orderly elongated basophilic nuclei.",
+      "function": "Generates coordinated peristaltic contractions to propel intestinal contents along the colon.",
+      "relevance_to_colon": "Forms the thin muscularis mucosae beneath the mucosa and the thick inner circular and outer longitudinal layers of the muscularis propria.",
+      "disease_associations": "Smooth muscle is a normal anatomical layer; pathologists assess its structural integrity and relationship to adjacent lesions on whole-slide sections.",
+      "sources": [
+        "Mescher AL. Junqueira's Basic Histology: Text and Atlas (McGraw-Hill).",
+        "Ross MH, Pawlina W. Histology: A Text and Atlas (Wolters Kluwer).",
+        "Kather JN et al. 100,000 histological images of human colorectal cancer and healthy tissue. Zenodo 1214456 (2018)."
+      ],
+      "verified_by": "Rachana"
+    },
+    "NORM": {
+      "code": "NORM",
+      "name": "Normal colon mucosa",
+      "definition": "Physiological lining of the large intestine composed of organized tubular crypts (crypts of Lieberkuhn) supported by lamina propria; represents non-neoplastic mucosal histology in the dataset taxonomy.",
+      "main_cells": "Absorptive colonocytes, abundant mucin-filled goblet cells, basal stem cells, and supportive lamina propria cells.",
+      "microscopic_appearance": "Regularly spaced, straight tubular glands with uniform basally oriented nuclei and prominent pale goblet-cell vacuoles arranged in orderly architecture.",
+      "function": "Water and electrolyte absorption, mucus secretion, and maintenance of the epithelial barrier.",
+      "relevance_to_colon": "Primary functional mucosal layer of the healthy colon; note that NCT-CRC-HE-100K normal patches are extracted from cancer-patient resection specimens.",
+      "disease_associations": "Represents normal mucosal architecture rather than a disease; because dataset patches derive from surgical resection cohorts, subtle field changes cannot be excluded without pathologist review.",
+      "sources": [
+        "Mescher AL. Junqueira's Basic Histology: Text and Atlas (McGraw-Hill).",
+        "Ross MH, Pawlina W. Histology: A Text and Atlas (Wolters Kluwer).",
+        "Kather JN et al. 100,000 histological images of human colorectal cancer and healthy tissue. Zenodo 1214456 (2018)."
+      ],
+      "verified_by": "Rachana"
+    },
+    "STR": {
+      "code": "STR",
+      "name": "Cancer-associated stroma",
+      "definition": "Fibrous and desmoplastic connective tissue matrix defined as the STR tissue class in the NCT-CRC-HE-100K histopathology dataset; a patch-level morphological category, not a standalone patient diagnosis.",
+      "main_cells": "Spindle-shaped fibroblasts and myofibroblasts embedded within dense collagenous extracellular matrix, with variable scattered inflammatory cells.",
+      "microscopic_appearance": "Wavy, dense eosinophilic collagen bundles and pale-to-pink fibrous bands with elongated basophilic spindle nuclei lacking organized epithelial crypts.",
+      "function": "Provides structural connective-tissue scaffolding and participates in tissue remodeling.",
+      "relevance_to_colon": "Occurs in the colorectal wall as fibrous or desmoplastic stroma surrounding epithelial structures in resection specimens.",
+      "disease_associations": "In the dataset taxonomy, STR corresponds to stroma sampled near colorectal carcinoma; however, fibrous stroma can resemble benign scar or fibrotic reactions, and patch predictions are never diagnostic.",
+      "sources": [
+        "Kumar V, Abbas AK, Aster JC. Robbins & Cotran Pathologic Basis of Disease (Elsevier).",
+        "WHO Classification of Tumours Editorial Board. Digestive System Tumours (IARC).",
+        "Kather JN et al. 100,000 histological images of human colorectal cancer and healthy tissue. Zenodo 1214456 (2018)."
+      ],
+      "verified_by": "Rachana"
+    },
+    "TUM": {
+      "code": "TUM",
+      "name": "Colorectal adenocarcinoma epithelium",
+      "definition": "Dataset tissue class representing glandular epithelial patches annotated as colorectal adenocarcinoma epithelium in NCT-CRC-HE-100K; a research patch label, not a clinical diagnosis.",
+      "main_cells": "Atypical columnar epithelial cells exhibiting nuclear crowding, pleomorphism, and loss of normal goblet-cell uniformity.",
+      "microscopic_appearance": "Irregular, crowded, or complex branching glandular structures with enlarged, hyperchromatic, pseudostratified basophilic nuclei and reduced orderly mucin polarity in H&E sections.",
+      "function": "Represents disorganized neoplastic epithelial architecture in the reference histopathology dataset.",
+      "relevance_to_colon": "Key epithelial category studied in computational colorectal histopathology research alongside normal mucosa (NORM) and stroma (STR).",
+      "disease_associations": "Corresponds to the colorectal adenocarcinoma epithelium class in the benchmark dataset. A model prediction of TUM on an uploaded patch is an automated research output only and must never be used to diagnose cancer.",
+      "sources": [
+        "WHO Classification of Tumours Editorial Board. Digestive System Tumours (IARC).",
+        "Kumar V, Abbas AK, Aster JC. Robbins & Cotran Pathologic Basis of Disease (Elsevier).",
+        "Kather JN et al. 100,000 histological images of human colorectal cancer and healthy tissue. Zenodo 1214456 (2018)."
+      ],
+      "verified_by": "Rachana"
+    }
+  }
+}
